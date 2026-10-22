@@ -2,11 +2,11 @@
 
 import { Eraser, Lightbulb, Lock, MessageCircle, MousePointer2, Pencil, Plus, SendHorizontal, StickyNote, Trash2, Trophy, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Segmented } from "@/components/ui";
+import { Avatar, Segmented } from "@/components/ui";
 import { IDEA_ANIMALS, IDEA_COLORS, IDEA_EMOJIS, IDEA_EMOJIS_PINNED, IDEA_STAMPS } from "@/lib/constants";
 import { useStore } from "@/lib/data/store";
 import { isAdmin } from "@/lib/permissions";
-import type { Idea, IdeaComment, IdeaSticker } from "@/lib/types";
+import type { Idea, IdeaComment, IdeaSticker, Profile } from "@/lib/types";
 import { cn, relativeTime, uid } from "@/lib/utils";
 
 const NOTE_W = 224;
@@ -68,7 +68,10 @@ function hitAt(cx: number, cy: number, board: HTMLElement | null) {
 
 export default function IdeasPage() {
   const store = useStore();
-  const { me, ideas, ideaComments, ideaStickers, ideaStrokes, createIdea, updateIdea, createSticker, updateSticker, deleteSticker, toast } = store;
+  const { me, profiles, ideas, ideaComments, ideaStickers, ideaStrokes, createIdea, updateIdea, createSticker, updateSticker, deleteSticker, toast } = store;
+  /** Админд хэн наасан, хэн бичсэн нь нэрээрээ харагдана; бусдад нэргүй */
+  const reveal = isAdmin(me);
+  const profileOf = (id: string | null) => (id ? profiles.find((p) => p.id === id) ?? null : null);
   const [view, setView] = useState<View>("board");
   const [tool, setToolState] = useState<Tool>("select");
   const [penColor, setPenColor] = useState(PEN_COLORS[0]);
@@ -353,6 +356,7 @@ export default function IdeasPage() {
       sticker={st}
       hidden={movingSticker === st.id}
       canMove={!!me && (st.created_by === me.id || isAdmin(me))}
+      by={reveal ? profileOf(st.created_by) : undefined}
       onPointerDown={(e) => startDockDrag(e, { kind: "emoji", emoji: st.emoji, stickerId: st.id })}
       onDelete={() => void deleteSticker(st.id)}
     />
@@ -801,18 +805,23 @@ function Sticker({
   sticker,
   hidden,
   canMove,
+  by,
   onPointerDown,
   onDelete,
 }: {
   sticker: IdeaSticker;
   hidden: boolean;
   canMove: boolean;
+  /** undefined — нууц (админ биш); null — профайл олдсонгүй; Profile — наасан хүн */
+  by?: Profile | null;
   onPointerDown: (e: React.PointerEvent) => void;
   onDelete: () => void;
 }) {
+  const byName = by === undefined ? undefined : by?.full_name ?? "Тодорхойгүй";
   return (
     <div
       data-nodrag
+      title={byName}
       onPointerDown={canMove ? onPointerDown : undefined}
       className={cn(
         "group/st absolute -translate-x-1/2 -translate-y-1/2 select-none",
@@ -825,6 +834,12 @@ function Sticker({
       <span className="block drop-shadow-[0_2px_3px_rgb(0_0_0/0.25)] transition group-hover/st:scale-110">
         <StickerFace value={sticker.emoji} />
       </span>
+      {byName !== undefined && (
+        <span className="pointer-events-none absolute top-full left-1/2 mt-0.5 hidden -translate-x-1/2 items-center gap-1 rounded-full bg-neutral-900/90 py-0.5 pr-2 pl-0.5 text-[10px] font-medium whitespace-nowrap text-white shadow group-hover/st:flex [@media(hover:none)]:flex">
+          <Avatar profile={by} size={14} />
+          {byName}
+        </span>
+      )}
       {canMove && (
         <button
           onPointerDown={(e) => e.stopPropagation()}
@@ -1029,7 +1044,9 @@ function Pin({
   onClose: () => void;
   onCreated?: (id: string) => void;
 }) {
-  const { me, createComment, deleteComment } = useStore();
+  const { me, profiles, createComment, deleteComment } = useStore();
+  /** Админд бичсэн хүний нэр харагдана; бусдад амьтны хоч */
+  const reveal = isAdmin(me);
   const ref = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -1051,11 +1068,18 @@ function Pin({
     if (open) list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [open, items.length]);
 
-  const who = (c: IdeaComment) => {
+  const who = (c: IdeaComment): { emoji: string; name: string; profile?: Profile | null } => {
+    if (reveal) {
+      const p = c.created_by ? profiles.find((x) => x.id === c.created_by) ?? null : null;
+      const owner = !!idea && !!c.created_by && c.created_by === idea.created_by;
+      return { emoji: "👤", name: (p?.full_name ?? "Тодорхойгүй") + (owner ? " · санааны эзэн" : ""), profile: p };
+    }
     if (idea && c.created_by && c.created_by === idea.created_by) return { emoji: "✍️", name: "Санааны эзэн" };
     return aliasOf(c.created_by, root?.id ?? "new");
   };
-  const face = root ? who(root).emoji : "💬";
+  const faceOf = (w: ReturnType<typeof who>, size: number) =>
+    w.profile !== undefined ? <Avatar profile={w.profile} size={size} /> : w.emoji;
+  const face = root ? faceOf(who(root), 22) : "💬";
 
   async function send() {
     const body = text.trim();
@@ -1093,7 +1117,7 @@ function Pin({
                 const own = !!me && c.created_by === me.id;
                 return (
                   <div key={c.id} className="group/c flex gap-2">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-[15px]">{w.emoji}</span>
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-[15px]">{faceOf(w, 24)}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5 text-[11px]">
                         <span className="font-semibold text-zinc-800">{w.name}</span>
@@ -1133,7 +1157,7 @@ function Pin({
               }}
               rows={1}
               maxLength={2000}
-              placeholder={root ? "Хариулах…" : "Сэтгэгдэл нэргүй бичих…"}
+              placeholder={root ? "Хариулах…" : reveal ? "Сэтгэгдэл бичих…" : "Сэтгэгдэл нэргүй бичих…"}
               className="max-h-28 min-h-9 flex-1 resize-none rounded-xl bg-zinc-50 px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-brand-200"
             />
             <button

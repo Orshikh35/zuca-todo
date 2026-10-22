@@ -18,6 +18,7 @@ import {
   MessagesSquare,
   Monitor,
   Moon,
+  Palette,
   Sparkles,
   Sun,
   Tent,
@@ -143,6 +144,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           { href: "/team", label: "Баг", short: "Баг", icon: Users, badge: store.profiles.filter((p) => p.access === "pending").length, tone: "bg-amber-400 text-amber-950" },
           { href: "/reports", label: "Тайлан", short: "Тайлан", icon: BarChart3 },
           { href: "/finance", label: "Санхүү", short: "Санхүү", icon: Wallet },
+          { href: "/guideline", label: "Гайдлайн", short: "Гайдлайн", icon: Palette },
         ]
       : []),
     { href: "/agent", label: "AI туслах", short: "AI", icon: Sparkles },
@@ -152,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const groups: { title: string; items: NavItem[] }[] = [
     { title: "Ажил", items: nav.filter((n) => ["/", "/chat", "/tasks", "/projects", "/calendar", "/plan", "/ideas", "/camps"].includes(n.href)) },
-    ...(admin ? [{ title: "Удирдлага", items: nav.filter((n) => ["/team", "/reports", "/finance"].includes(n.href)) }] : []),
+    ...(admin ? [{ title: "Удирдлага", items: nav.filter((n) => ["/team", "/reports", "/finance", "/guideline"].includes(n.href)) }] : []),
     { title: "Туслах", items: nav.filter((n) => n.href === "/agent") },
   ];
 
