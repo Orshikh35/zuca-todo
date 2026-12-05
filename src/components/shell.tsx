@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarRange,
   CheckSquare,
+  Bot,
   Clock,
   ChevronsLeft,
   ChevronsRight,
@@ -148,6 +149,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ]
       : []),
     { href: "/agent", label: "AI туслах", short: "AI", icon: Sparkles },
+    ...(admin ? [{ href: "/office", label: "AI оффис", short: "Оффис", icon: Bot }] : []),
   ];
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const roleLabel = [ROLES.find((r) => r.id === me.role)?.label, me.job_title].filter(Boolean).join(" · ");
@@ -155,7 +157,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const groups: { title: string; items: NavItem[] }[] = [
     { title: "Ажил", items: nav.filter((n) => ["/", "/chat", "/tasks", "/projects", "/calendar", "/plan", "/ideas", "/camps"].includes(n.href)) },
     ...(admin ? [{ title: "Удирдлага", items: nav.filter((n) => ["/team", "/reports", "/finance", "/guideline"].includes(n.href)) }] : []),
-    { title: "Туслах", items: nav.filter((n) => n.href === "/agent") },
+    { title: "Туслах", items: nav.filter((n) => n.href === "/agent" || n.href === "/office") },
   ];
 
   return (

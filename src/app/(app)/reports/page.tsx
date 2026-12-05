@@ -27,6 +27,7 @@ const SOURCES: Record<string, { label: string; color: string }> = {
   telegram: { label: "Telegram (AI)", color: "#2a9fd6" },
   dashboard: { label: "Самбар (AI)", color: "#4f46e5" },
   auto: { label: "Автомат (синк, cron)", color: "#16a34a" },
+  agent: { label: "AI оффис (батласан санал)", color: "#d4a017" },
 };
 
 export default function ReportsPage() {
