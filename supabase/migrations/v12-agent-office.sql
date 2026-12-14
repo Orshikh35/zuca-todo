@@ -1,7 +1,7 @@
 -- ZUCA Ops v12 — Агентын оффис. Supabase → SQL Editor дээр ажиллуулна.
 -- ───────────────────────── v12: 12 агентын оффис ZUCA Ops дотор ─────────────────────────
 -- Өмнө нь claude.ai artifact-д байсан оффисын өгөгдөл (агент, ноорог/тайлан, даалгавар, анализ) энд хадгалагдана.
--- Агентууд (Claude-ийн хуваарьт ажил) зөвхөн доорх office_* функцээр бичнэ; админ /office хуудсанд ноорог батална,
+-- Агентуудыг ZUCA Ops өөрөө ажиллуулна (өглөө бүрийн cron + «Ажиллуулах» товч) ба доорх office_* функцээр бичнэ; админ /office хуудсанд ноорог батална,
 -- даалгавар өгнө. Агент гадагш юу ч илгээхгүй — бүгд ноорог.
 -- Чанарын хязгаар өгөгдлийн сангийн түвшинд: агент бүр дээд тал нь 6 хүлээгдэж буй ноорогтой, ижил ref-тэй ноорог
 -- давхардахгүй (шинэчлэгдэнэ), 14 хоног шийдэгдээгүй эсвэл хугацаа нь өнгөрсөн ноорог автоматаар хаагдана.
@@ -17,6 +17,9 @@ create table if not exists public.office_agents (
   status      text not null default 'idle' check (status in ('idle','working')),
   current     text not null default '',
   summary     text not null default '',
+  -- Дараагийн удаа хийхээр төлөвлөсөн зүйлс: [{title, why}]
+  next        jsonb not null default '[]',
+  last_error  text,
   last_run    timestamptz,
   updated_at  timestamptz not null default now()
 );
@@ -188,9 +191,14 @@ begin
 end $$;
 
 -- Ажил дуусахад: төлөв, товч дүгнэлт
-create or replace function public.office_agent_done(p_agent text, p_summary text) returns void
+create or replace function public.office_agent_done(p_agent text, p_summary text, p_next jsonb default null) returns void
 language sql set search_path = public as $$
-  update office_agents set status = 'idle', current = '', summary = p_summary, last_run = now(), updated_at = now() where id = p_agent
+  update office_agents set status = 'idle', current = '', summary = p_summary, next = coalesce(p_next, next), last_error = null,
+         last_run = now(), updated_at = now() where id = p_agent
+$$;
+create or replace function public.office_agent_failed(p_agent text, p_error text) returns void
+language sql set search_path = public as $$
+  update office_agents set status = 'idle', current = '', last_error = left(p_error, 500), last_run = now(), updated_at = now() where id = p_agent
 $$;
 create or replace function public.office_agent_working(p_agent text, p_current text) returns void
 language sql set search_path = public as $$
@@ -231,7 +239,7 @@ declare f text;
 begin
   foreach f in array array[
     'office_new_id(text,text)', 'office_housekeep()', 'office_brief(text)',
-    'office_log_add(text,text,text,text,text,text,boolean,date)', 'office_agent_done(text,text)',
+    'office_log_add(text,text,text,text,text,text,boolean,date)', 'office_agent_done(text,text,jsonb)', 'office_agent_failed(text,text)',
     'office_agent_working(text,text)', 'office_task_add(text,text,text)', 'office_task_set(text,text,text,text)',
     'office_doc_set(text,text,jsonb)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
@@ -239,19 +247,19 @@ begin
   end loop;
 end $$;
 
--- ───────── 12 агент ─────────
+-- ───────── 12 агент, 3 хэлтэс ─────────
 insert into public.office_agents (id, name, role, team, hex, schedule, sort) values
-  ('bold',     'Болд',     'Гүйцэтгэх захирал',          'Удирдлага',    '#2F5BEA', 'Өдөр бүр 08:47',            1),
-  ('ganaa',    'Ганаа',    'Аналитик, тайлан',           'Удирдлага',    '#7a4fd6', '2 цаг тутам · Даваа 08:17', 2),
-  ('saraa',    'Сараа',    'Маркетингийн менежер',       'Маркетинг',    '#e0457b', 'Дав, Лха, Баа 09:13',       3),
-  ('enkhjin',  'Энхжин',   'Контент дизайнер',           'Маркетинг',    '#f2a516', 'Мяг, Пүр 11:23',            4),
-  ('khulan',   'Хулан',    'PR, хөрөнгө оруулалт',       'Маркетинг',    '#c2410c', 'Дав, Пүр 13:37',            5),
-  ('temuulen', 'Тэмүүлэн', 'Борлуулалт, түншлэл',        'Харилцагч',    '#F08A2C', 'Мяг, Пүр 10:19',            6),
-  ('munkhuu',  'Мөнхөө',   'Зуслан хариуцсан менежер',   'Харилцагч',    '#2a9df4', 'Дав, Лха 11:07',            7),
-  ('naraa',    'Нараа',    'Харилцагчийн үйлчилгээ',     'Харилцагч',    '#18a058', 'Өдөр бүр 09:41, 16:41',     8),
-  ('tuguldur', 'Төгөлдөр', 'Бүтээгдэхүүний менежер',     'Бүтээгдэхүүн', '#0d9488', 'Мяг, Баа 14:11',            9),
-  ('anu',      'Ану',      'UI/UX дизайнер',             'Бүтээгдэхүүн', '#db2777', 'Дав, Пүр 10:41',           10),
-  ('bataa',    'Батаа',    'Frontend хөгжүүлэгч',        'Бүтээгдэхүүн', '#4f46e5', 'Мяг, Баа 16:17',           11),
-  ('terguun',  'Тэргүүн',  'Backend хөгжүүлэгч, хяналт', 'Бүтээгдэхүүн', '#475569', 'Дав, Пүр 15:43',           12)
+  ('saraa',    'Сараа',    'Маркетингийн менежер',       'Маркетинг', '#e0457b', 'Өдөр бүр 06:00',  1),
+  ('enkhjin',  'Энхжин',   'Контент дизайнер',           'Маркетинг', '#f2a516', 'Өдөр бүр 06:00',  2),
+  ('khulan',   'Хулан',    'PR, хөрөнгө оруулалт',       'Маркетинг', '#c2410c', 'Өдөр бүр 06:00',  3),
+  ('tuguldur', 'Төгөлдөр', 'Бүтээгдэхүүний менежер',     'Софтвер',   '#0d9488', 'Өдөр бүр 06:00',  4),
+  ('anu',      'Ану',      'UI/UX дизайнер',             'Софтвер',   '#db2777', 'Өдөр бүр 06:00',  5),
+  ('bataa',    'Батаа',    'Frontend хөгжүүлэгч',        'Софтвер',   '#4f46e5', 'Өдөр бүр 06:00',  6),
+  ('terguun',  'Тэргүүн',  'Backend хөгжүүлэгч, хяналт', 'Софтвер',   '#475569', 'Өдөр бүр 06:00',  7),
+  ('bold',     'Болд',     'Гүйцэтгэх захирал',          'Бизнес',    '#2F5BEA', 'Өдөр бүр 06:00',  8),
+  ('ganaa',    'Ганаа',    'Аналитик, тайлан',           'Бизнес',    '#7a4fd6', 'Өдөр бүр 06:00',  9),
+  ('temuulen', 'Тэмүүлэн', 'Борлуулалт, түншлэл',        'Бизнес',    '#F08A2C', 'Өдөр бүр 06:00', 10),
+  ('munkhuu',  'Мөнхөө',   'Зуслан хариуцсан менежер',   'Бизнес',    '#2a9df4', 'Өдөр бүр 06:00', 11),
+  ('naraa',    'Нараа',    'Харилцагчийн үйлчилгээ',     'Бизнес',    '#18a058', 'Өдөр бүр 06:00', 12)
 on conflict (id) do update set name = excluded.name, role = excluded.role, team = excluded.team, hex = excluded.hex,
   schedule = excluded.schedule, sort = excluded.sort;

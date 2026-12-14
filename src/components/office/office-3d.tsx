@@ -13,10 +13,9 @@ import { cn } from "@/lib/utils";
 
 /** Багийн хэсгийн төв ба ширээ хоорондын зай (дэлхийн нэгжээр) */
 const POD: Record<string, { x: number; z: number }> = {
-  Удирдлага: { x: 0, z: -3.2 },
-  Маркетинг: { x: -5.4, z: 1.6 },
-  Харилцагч: { x: 5.4, z: 1.6 },
-  Бүтээгдэхүүн: { x: 0, z: 6.2 },
+  Маркетинг: { x: -5.6, z: -1.6 },
+  Софтвер: { x: 4.4, z: -1.6 },
+  Бизнес: { x: 0, z: 4.8 },
 };
 const GAP = 2.5;
 
@@ -50,6 +49,8 @@ export function Office3D({
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
+  const podLabels = useRef(new Map<string, HTMLElement>());
+  const podList = layout(agents).pods;
   const live = useRef({ agents, selected, onSelect });
   live.current = { agents, selected, onSelect };
   const api = useRef<{ sync: () => void } | null>(null);
@@ -216,6 +217,13 @@ export function Office3D({
           v.copy(s.head).project(cam);
           node.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
         }
+        // Хэлтсийн нэр — хивсний урд зүүн буланд
+        for (const p of pods) {
+          const node = podLabels.current.get(p.team);
+          if (!node) continue;
+          v.set(p.x - p.w / 2 + 0.15, 0.05, p.z + 1.7).project(cam);
+          node.style.transform = `translate(0, -100%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
+        }
       };
 
       let raf = 0;
@@ -299,6 +307,18 @@ export function Office3D({
     <div ref={wrap} className={cn("relative overflow-hidden rounded-[1.75rem] border border-line bg-surface", className)}>
       <canvas ref={canvas} className="absolute inset-0 block size-full" aria-label="Агентын оффисын 3D зураглал" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {podList.map((p) => (
+          <span
+            key={p.team}
+            ref={(node) => {
+              if (node) podLabels.current.set(p.team, node);
+              else podLabels.current.delete(p.team);
+            }}
+            className="absolute top-0 left-0 hidden text-[11px] font-semibold tracking-wide text-zinc-500 uppercase will-change-transform sm:block"
+          >
+            {p.team}
+          </span>
+        ))}
         {agents.map((a) => {
           const n = pendingBy[a.id] ?? 0;
           return (

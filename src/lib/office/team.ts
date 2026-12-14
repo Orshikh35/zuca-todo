@@ -13,6 +13,9 @@ export interface OfficeAgentRow {
   status: "idle" | "working";
   current: string;
   summary: string;
+  /** Дараагийн удаа хийхээр төлөвлөсөн зүйлс */
+  next: { title: string; why: string }[];
+  last_error: string | null;
   last_run: string | null;
 }
 
@@ -51,28 +54,24 @@ export interface OfficeTask {
   done_at: string | null;
 }
 
-/** Ганаагийн 2 цаг тутмын анализ (office_docs: analysis/latest) */
-export interface OfficeAnalysis {
-  at?: string;
-  headline?: string;
-  insights?: { level: "alert" | "warn" | "info"; title: string; detail?: string; action?: string; owner?: string }[];
-  kpis?: Partial<Record<"gaAvg7" | "winterShifts" | "winterSeats" | "winterBooked" | "opsOpen" | "opsOverdue" | "pending", number>>;
-  gaDaily?: { d: string; s: number; u: number; v: number }[];
-}
-
 export interface OfficeSnapshot {
   agents: OfficeAgentRow[];
   pending: OfficeLog[];
   recent: OfficeLog[];
   tasks: OfficeTask[];
-  analysis: OfficeAnalysis | null;
-  analysisAt: string | null;
+  /** ANTHROPIC_API_KEY, service role тохируулсан эсэх — «Ажиллуулах» товч идэвхтэй байх нөхцөл */
+  ai: boolean;
   decided7d: number;
   needsSchema?: boolean;
   error?: string;
 }
 
-export const OFFICE_TEAMS = ["Удирдлага", "Маркетинг", "Харилцагч", "Бүтээгдэхүүн"] as const;
+export const OFFICE_TEAMS = ["Маркетинг", "Софтвер", "Бизнес"] as const;
+export const TEAM_INFO: Record<string, { does: string; tint: string }> = {
+  Маркетинг: { does: "Пост, контент, PR — ZUCA-г эцэг эхчүүдэд таниулна", tint: "#e0457b" },
+  Софтвер: { does: "zuca.mn, ZUCA Ops-ийг сайжруулах санаа, дизайн, төлөвлөгөө", tint: "#4f46e5" },
+  Бизнес: { does: "Зуслан, борлуулалт, харилцагч, тоо, өдрийн тойм", tint: "#2a9df4" },
+};
 
 /** Агент бүрийн хүлээгдэж буй ноорогийн дээд хязгаар (office_log_add функцтэй ижил) */
 export const PENDING_LIMIT = 6;

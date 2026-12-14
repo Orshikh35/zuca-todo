@@ -1,12 +1,12 @@
 import { adminClient, errorResponse } from "@/lib/server/context";
-import { runOffice } from "@/lib/server/office";
+import { runTeam } from "@/lib/server/office-team";
 import { safeEqual } from "@/lib/server/telegram-link";
 
 export const maxDuration = 300;
 
 /**
- * Өглөө бүр (vercel.json → 22:00 UTC = 06:00 Улаанбаатар) AI оффисын 6 агент өдрийн тайлангаа бичнэ.
- * Агентууд зөвхөн уншина — санал нь /office хуудсанд админ баталсны дараа ажил болно.
+ * Өглөө бүр (vercel.json → 22:00 UTC = 06:00 Улаанбаатар) оффисын 12 агент ажиллана.
+ * Агентууд юу ч илгээхгүй — ноорог нь /office хуудсанд админы шийдвэрийг хүлээнэ.
  * Гараар: curl -H "Authorization: Bearer $CRON_SECRET" https://.../api/cron/office
  */
 export async function GET(req: Request) {
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   }
   if (process.env.OFFICE_ENABLED === "0") return Response.json({ skipped: "OFFICE_ENABLED=0" });
   try {
-    return Response.json(await runOffice(adminClient()));
+    return Response.json(await runTeam(adminClient()));
   } catch (e) {
     return errorResponse(e);
   }
