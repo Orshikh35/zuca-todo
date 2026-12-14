@@ -149,7 +149,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ]
       : []),
     { href: "/agent", label: "AI туслах", short: "AI", icon: Sparkles },
-    ...(admin ? [{ href: "/office", label: "AI оффис", short: "Оффис", icon: Bot }] : []),
+    ...(admin ? [{ href: "/office", label: "Агентын оффис", short: "Оффис", icon: Bot }] : []),
   ];
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const roleLabel = [ROLES.find((r) => r.id === me.role)?.label, me.job_title].filter(Boolean).join(" · ");
