@@ -59,6 +59,8 @@ export interface OfficeTask {
 }
 
 export interface OfficeSnapshot {
+  /** full=1 үед: хурлын төлөв, zuca.mn-ийн самбарын өгөгдөл (3D оффисын хуудсанд) */
+  docs?: { collection: string; id: string; data: unknown }[];
   agents: OfficeAgentRow[];
   pending: OfficeLog[];
   recent: OfficeLog[];

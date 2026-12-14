@@ -12,7 +12,7 @@ import { OFFICE_TEAMS, PENDING_LIMIT, safeLink, TEAM_INFO, type OfficeAgentRow, 
 import { isAdmin } from "@/lib/permissions";
 import { cn, relativeTime } from "@/lib/utils";
 
-type Tab = "board" | "review" | "reports";
+type Tab = "office" | "board" | "review" | "reports";
 
 const KIND_LABEL = { review: "Ноорог", report: "Тайлан", note: "Тэмдэглэл" } as const;
 const STATUS_LABEL = { pending: "Хүлээгдэж буй", approved: "Зөвшөөрсөн", rejected: "Татгалзсан", expired: "Хугацаа дууссан" } as const;
@@ -43,7 +43,7 @@ function Label({ children }: { children: React.ReactNode }) {
 export default function OfficePage() {
   const { me, mode, refresh, toast, tasks: opsTasks, profiles, profileById, updateTask } = useStore();
   const [state, setState] = useState<OfficeSnapshot | null>(null);
-  const [tab, setTab] = useState<Tab>("board");
+  const [tab, setTab] = useState<Tab>("office");
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
   const [viewing, setViewing] = useState<OfficeLog | null>(null);
@@ -326,23 +326,28 @@ export default function OfficePage() {
         title="Агентын оффис"
         subtitle={admin ? "12 AI ажилтан 3 хэлтэст хуваагдан ZUCA-гийн ажлыг бэлдэнэ. Гадагш юу ч өөрөө явуулахгүй — ноорог бүр таны шийдвэрийг хүлээнэ." : "12 AI ажилтан 3 хэлтэст хуваагдан ZUCA-гийн ажлыг бэлдэнэ. Хэн юу хийж байгааг харж, өөртөө хэрэгтэй ажлыг даалгаарай."}
         actions={
-          admin && (
           <>
             <Segmented
               value={tab}
               onChange={setTab}
               options={[
-                { id: "board", label: "Самбар" },
-                { id: "review", label: pending.length ? `Хянах · ${pending.length}` : "Хянах" },
-                { id: "reports", label: "Тайлан" },
+                { id: "office" as Tab, label: "3D оффис" },
+                { id: "board" as Tab, label: "Хэлтсүүд" },
+                ...(admin
+                  ? [
+                      { id: "review" as Tab, label: pending.length ? `Хянах · ${pending.length}` : "Хянах" },
+                      { id: "reports" as Tab, label: "Тайлан" },
+                    ]
+                  : []),
               ]}
             />
+            {admin && (
             <Button variant="primary" disabled={!canRun} onClick={() => run(agents.map((a) => a.id), "Бүх хэлтэс")}>
               {running.length ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}
-              {running.length ? "Ажиллаж байна… (1-2 мин)" : "Бүгдийг ажиллуулах"}
+              {running.length ? "Ажиллаж байна… (2-4 мин)" : "Бүгдийг ажиллуулах"}
             </Button>
+            )}
           </>
-          )
         }
       />
 
@@ -362,6 +367,15 @@ export default function OfficePage() {
         </Card>
       )}
       {state?.error && <Card className="p-5 text-sm text-red-600">{state.error}</Card>}
+
+      {/* Анхны 3D оффис (лофт, кафе, хурлын өрөө) — ZUCA Ops-ийн өгөгдлөөр. public/office-3d.html */}
+      {state && !state.needsSchema && tab === "office" && (
+        <iframe
+          src={`/office-3d.html?theme=${typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "light"}`}
+          title="ZUCA агентуудын 3D оффис"
+          className="block h-[calc(100dvh-12rem)] min-h-[620px] w-full rounded-[1.75rem] border border-line bg-surface"
+        />
+      )}
 
       {state && !state.needsSchema && tab === "board" && (
         <>

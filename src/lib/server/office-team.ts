@@ -399,7 +399,18 @@ export async function runTeam(sb: SupabaseClient, only?: string[]) {
     done.filter((r) => r.ok).forEach((r) => summaries.set(r.agent, r.summary.slice(0, 400)));
     results.push(...done);
   }
-  if (pick(BOLD.id)) results.push(await runOne(sb, BOLD, c, teamFor(BOLD.id), roster));
+  if (pick(BOLD.id)) {
+    // 3D оффист: Болд тойм гаргах хооронд бүгд хурлын өрөөнд цуглана
+    const meeting = (status: "live" | "done", extra: Record<string, string>) =>
+      sb.rpc("office_doc_set", { p_collection: "meeting", p_id: "current", p_data: { status, kind: "standup", title: "Өдрийн тойм — Болд нэгтгэж байна", ...extra } });
+    const startedAt = new Date().toISOString();
+    await meeting("live", { startedAt });
+    try {
+      results.push(await runOne(sb, BOLD, c, teamFor(BOLD.id), roster));
+    } finally {
+      await meeting("done", { startedAt, endedAt: new Date().toISOString() });
+    }
+  }
   return {
     date: d.date,
     ok: results.filter((r) => r.ok).length,

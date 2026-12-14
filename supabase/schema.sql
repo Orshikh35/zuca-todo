@@ -1475,6 +1475,12 @@ drop policy if exists "office_tasks select" on public.office_tasks;
 create policy "office_tasks select" on public.office_tasks for select to authenticated
   using (public.is_leader() or created_by = public.my_profile_id() or by = 'agent');
 
+-- ───────────────────────── v15: Агентын оффис — хурлын төлөвийг бүх ажилтан харна ─────────────────────────
+-- Болд тойм гаргах үед office_docs-д meeting/current бичигдэж, 3D оффист агентууд хурлын өрөөнд цуглана.
+drop policy if exists "office_docs select" on public.office_docs;
+create policy "office_docs select" on public.office_docs for select to authenticated
+  using (public.is_leader() or collection = 'meeting');
+
 -- ── RLS: батлагдаагүй хүн зөвхөн өөрийн ажилтны мөрийг харна, өөр юу ч уншиж/бичихгүй ──
 -- RESTRICTIVE бодлого нь хүснэгт бүрийн одоо байгаа бодлоготой AND-аар нийлнэ.
 -- Шинэ хүснэгт нэмбэл энэ файлыг дахин ажиллуулахад тэр хүснэгтэд ч нэмэгдэнэ (v10 хамгийн сүүлд байх ёстой).
