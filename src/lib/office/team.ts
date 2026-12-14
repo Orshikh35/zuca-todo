@@ -50,6 +50,8 @@ export interface OfficeTask {
   /** orshikh = хүн (багийн ажилтан) өгсөн, agent = агент хооронд */
   by: "orshikh" | "agent";
   created_by: string | null;
+  /** Агент хоорондын даалгаврыг хэн дамжуулсан */
+  from_agent: string | null;
   result: string | null;
   link: string | null;
   created_at: string;

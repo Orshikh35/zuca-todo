@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Bot, Check, ExternalLink, Inbox, Loader2, Play, RotateCcw, Send, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, Bot, Check, MoveRight, ExternalLink, Inbox, Loader2, Play, RotateCcw, Send, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tile } from "@/components/bento";
@@ -173,7 +173,13 @@ export default function OfficePage() {
   // Агентын ноорогоос үүсэж ажилтанд оноогдсон ZUCA Ops-ийн ажил. Ажилтан зөвхөн өөрийнхийг, админ бүгдийг хүнээр нь харна.
   const people = profiles.filter((p) => p.active && (p.access ?? "approved") === "approved");
   const assigned = opsTasks.filter((t) => t.tags?.includes("AI-оффис") && t.status !== "done" && t.assignee_id && (admin || t.assignee_id === me?.id));
-  const assignedBy = people.map((p) => ({ p, list: assigned.filter((t) => t.assignee_id === p.id) })).filter((g) => g.list.length || admin);
+  const assignedBy = people.map((p) => ({ p, list: assigned.filter((t) => t.assignee_id === p.id) })).filter((g) => g.list.length);
+  // Хүмүүс агентуудтай нэг оффист сууна (3D). Нэр дээрх тоо = тэр хүнд оноосон нээлттэй ажил.
+  const humans: OfficeAgentRow[] = people.map((p, i) => ({ id: `p:${p.id}`, name: p.id === me?.id ? "Би" : p.full_name.split(" ").slice(-1)[0], role: p.job_title ?? "Ажилтан", team: "Баг", hex: "#27272a", schedule: "", sort: i, status: "idle", current: "", summary: "", next: [], last_error: null, last_run: null }));
+  const seatCount = { ...pendingBy, ...Object.fromEntries(people.map((p) => [`p:${p.id}`, assigned.filter((t) => t.assignee_id === p.id).length]).filter(([, n]) => n)) } as Record<string, number>;
+  // Агент хоорондын ажил дамжуулалт
+  const collab = tasks.filter((t) => t.by === "agent" && t.from_agent).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const links = collab.filter((t) => t.status !== "done").map((t) => ({ from: t.from_agent!, to: t.agent }));
   const pickList = [...people].sort((a, b) => Number(a.id === me?.id) - Number(b.id === me?.id)).map((p) => ({ id: p.id, name: p.id === me?.id ? "Надад" : p.full_name }));
   const open = openId ? agentOf(openId) : undefined;
 
@@ -283,7 +289,7 @@ export default function OfficePage() {
 
         {given.length > 0 && (
           <div className="mt-3">
-            <Label>{admin ? "Багийн өгсөн даалгавар" : "Миний өгсөн даалгавар"}</Label>
+            <Label>{admin ? "Хүний өгсөн даалгавар" : "Миний өгсөн даалгавар"}</Label>
             <ul className="space-y-1">
               {given.map((t) => (
                 <li key={t.id} className="flex gap-2 text-sm">
@@ -384,6 +390,7 @@ export default function OfficePage() {
           {(admin || assigned.length > 0) && (
             <Card className="p-4">
               <Label>{admin ? "Ажилтнуудад оноосон ажил" : "Надад оноосон ажил"}</Label>
+              {!assignedBy.length && <p className="text-sm text-zinc-400">Одоогоор хэнд ч ажил оноогоогүй байна.</p>}
               <div className={cn("grid gap-3", admin && assignedBy.length > 1 && "lg:grid-cols-2 xl:grid-cols-3")}>
                 {assignedBy.map(({ p, list }) => (
                   <div key={p.id} className="min-w-0">
@@ -490,12 +497,46 @@ export default function OfficePage() {
           </Card>
 
           <Office3D
-            agents={agents.map((a) => (running.includes(a.id) ? { ...a, status: "working" as const } : a))}
-            pendingBy={pendingBy}
+            agents={[...humans, ...agents.map((a) => (running.includes(a.id) ? { ...a, status: "working" as const } : a))]}
+            pendingBy={seatCount}
             selected={openId}
-            onSelect={setOpenId}
-            className="h-[300px] sm:h-[460px]"
+            onSelect={(id) => !id.startsWith("p:") && setOpenId(id)}
+            links={links}
+            className="h-[320px] sm:h-[520px]"
           />
+
+          <Card className="p-4">
+            <Label>Хамтын ажиллагаа — агентууд бие биедээ дамжуулсан ажил</Label>
+            {collab.length ? (
+              <ul className="grid gap-2 lg:grid-cols-2">
+                {collab.slice(0, 10).map((t) => {
+                  const f = agentOf(t.from_agent!);
+                  const to = agentOf(t.agent);
+                  return (
+                    <li key={t.id} className="rounded-2xl border border-line p-3">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Dot hex={f?.hex ?? "#a1a1aa"} /> {f?.name ?? t.from_agent}
+                        </span>
+                        <MoveRight size={14} className="text-zinc-400" />
+                        <span className="inline-flex items-center gap-1.5">
+                          <Dot hex={to?.hex ?? "#a1a1aa"} /> {to?.name ?? t.agent}
+                        </span>
+                        <span className={cn("ml-auto rounded-full px-1.5 py-0.5 text-[11px] font-normal", t.status === "done" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : t.status === "doing" ? "bg-brand-50 text-brand-700" : "bg-zinc-100 text-zinc-600")}>
+                          {t.status === "todo" ? "Хүлээн авах гэж байна" : t.status === "doing" ? "Хийж байна" : "Хариу өгсөн"}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 text-sm font-medium">{t.title}</div>
+                      {t.detail && <p className="mt-0.5 line-clamp-2 text-xs text-zinc-500">{t.detail}</p>}
+                      {t.result && <p className="mt-1 line-clamp-3 text-xs whitespace-pre-wrap text-zinc-700">→ {t.result}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-zinc-400">Агентууд ажилласны дараа хэн хэнд юу дамжуулсан нь энд гарна. Жишээ нь: Сараа пост бичээд Энхжинд постерын бриф даалгана.</p>
+            )}
+          </Card>
 
           {OFFICE_TEAMS.map((team) => {
             const list = agents.filter((a) => a.team === team);

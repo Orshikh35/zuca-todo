@@ -13,9 +13,10 @@ import { cn } from "@/lib/utils";
 
 /** Багийн хэсгийн төв ба ширээ хоорондын зай (дэлхийн нэгжээр) */
 const POD: Record<string, { x: number; z: number }> = {
-  Маркетинг: { x: -5.6, z: -1.6 },
-  Софтвер: { x: 4.4, z: -1.6 },
-  Бизнес: { x: 0, z: 4.8 },
+  Баг: { x: 0, z: -4.5 },
+  Маркетинг: { x: -5.6, z: -0.4 },
+  Софтвер: { x: 4.4, z: -0.4 },
+  Бизнес: { x: 0, z: 4.6 },
 };
 const GAP = 2.5;
 
@@ -38,9 +39,13 @@ export function Office3D({
   pendingBy,
   selected,
   onSelect,
+  links,
   className,
 }: {
+  /** Агентууд болон хүмүүс (team = «Баг») — бүгд нэг оффист сууна */
   agents: OfficeAgentRow[];
+  /** Одоо явж буй ажлын дамжуулалт: хэнээс хэнд. Ширээ хооронд нуман шугамаар харагдана */
+  links?: { from: string; to: string }[];
   pendingBy: Record<string, number>;
   selected: string | null;
   onSelect: (id: string) => void;
@@ -51,8 +56,9 @@ export function Office3D({
   const labels = useRef(new Map<string, HTMLElement>());
   const podLabels = useRef(new Map<string, HTMLElement>());
   const podList = layout(agents).pods;
-  const live = useRef({ agents, selected, onSelect });
-  live.current = { agents, selected, onSelect };
+  const live = useRef({ agents, selected, onSelect, links });
+  live.current = { agents, selected, onSelect, links };
+  const linkKey = (links ?? []).map((l) => `${l.from}>${l.to}`).join(",");
   const api = useRef<{ sync: () => void } | null>(null);
   const ids = agents.map((a) => a.id).join(",");
 
@@ -162,6 +168,37 @@ export function Office3D({
         seats.push({ id: a.id, group: g, screen, ring, head: new THREE.Vector3(pos.x, 1.95, pos.z + 0.72), body });
       }
 
+      // Ажил дамжуулалтын нуман шугам — sync() бүрт дахин зурна
+      const linkGroup = new THREE.Group();
+      scene.add(linkGroup);
+      const drawLinks = () => {
+        for (const o of [...linkGroup.children]) {
+          const m = o as THREE_NS.Mesh;
+          m.geometry.dispose();
+          (m.material as THREE_NS.Material).dispose();
+          linkGroup.remove(o);
+        }
+        const seen = new Set<string>();
+        for (const l of live.current.links ?? []) {
+          const a = seats.find((s) => s.id === l.from);
+          const b = seats.find((s) => s.id === l.to);
+          const key = `${l.from}>${l.to}`;
+          if (!a || !b || a === b || seen.has(key)) continue;
+          seen.add(key);
+          const p0 = new THREE.Vector3(a.head.x, 1.75, a.head.z);
+          const p1 = new THREE.Vector3(b.head.x, 1.75, b.head.z);
+          const mid = p0.clone().add(p1).multiplyScalar(0.5);
+          mid.y = 2.6 + p0.distanceTo(p1) * 0.22;
+          const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+          const color = (a.body.material as THREE_NS.MeshStandardMaterial).color;
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.035, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }));
+          // Хүлээн авагч талд жижиг бөмбөлөг = чиглэл
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshBasicMaterial({ color }));
+          tip.position.copy(curve.getPoint(0.94));
+          linkGroup.add(tube, tip);
+        }
+      };
+
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let dirty = true;
       let anyWorking = false;
@@ -186,6 +223,7 @@ export function Office3D({
           s.screen.emissiveIntensity = working ? 1.6 : 0.12;
           s.ring.visible = sel === s.id;
         }
+        drawLinks();
         dirty = true;
       };
       api.current = { sync };
@@ -197,7 +235,7 @@ export function Office3D({
         renderer.setSize(w, h, false);
         // Оффис бүхэлдээ багтах хамгийн бага харагдац
         const halfW = 11.3;
-        const halfH = 6.1;
+        const halfH = 6.4;
         const k = Math.max(halfW / (w / h), halfH);
         cam.left = -k * (w / h);
         cam.right = k * (w / h);
@@ -301,7 +339,7 @@ export function Office3D({
 
   useEffect(() => {
     api.current?.sync();
-  }, [agents, selected]);
+  }, [agents, selected, linkKey]);
 
   return (
     <div ref={wrap} className={cn("relative overflow-hidden rounded-[1.75rem] border border-line bg-surface", className)}>
@@ -346,9 +384,14 @@ export function Office3D({
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-brand-500" /> Дэлгэц асаалттай = ажиллаж байна
         </span>
+        {(links?.length ?? 0) > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-4 rounded-full bg-zinc-500" /> Шугам = ажил дамжуулж байна
+          </span>
+        )}
         {Object.keys(pendingBy).length > 0 && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="rounded-full bg-neutral-900 px-1.5 text-[10px] leading-4 text-white dark:bg-white dark:text-neutral-900">3</span> Таныг хүлээж буй ноорог
+            <span className="rounded-full bg-neutral-900 px-1.5 text-[10px] leading-4 text-white dark:bg-white dark:text-neutral-900">3</span> Хүлээгдэж буй ажил
           </span>
         )}
       </div>
