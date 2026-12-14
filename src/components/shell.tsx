@@ -2,7 +2,6 @@
 
 import {
   BarChart3,
-  CalendarDays,
   CalendarRange,
   CheckSquare,
   Bot,
@@ -136,7 +135,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/chat", label: "Чат", short: "Чат", icon: MessagesSquare, badge: chatUnread.total > 99 ? "99+" : chatUnread.total, tone: "bg-brand-500 text-white", mobile: true },
     { href: "/tasks", label: "Ажлууд", short: "Ажил", icon: CheckSquare, badge: mineUrgent, tone: "bg-red-500 text-white", mobile: true },
     { href: "/projects", label: "Төслүүд", short: "Төсөл", icon: FolderKanban, badge: store.projects.filter((p) => p.status === "active").length || undefined, tone: "bg-zinc-200 text-zinc-700" },
-    { href: "/calendar", label: "Календарь", short: "Календарь", icon: CalendarDays },
     { href: "/plan", label: "Төлөвлөгөө", short: "Төлөвлөгөө", icon: CalendarRange },
     { href: "/ideas", label: "Санаа", short: "Санаа", icon: Lightbulb },
     { href: "/camps", label: "Зуслангууд", short: "Зуслан", icon: Tent, badge: admin ? incomplete : undefined, tone: "bg-amber-400 text-amber-950", mobile: true },
@@ -155,7 +153,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const roleLabel = [ROLES.find((r) => r.id === me.role)?.label, me.job_title].filter(Boolean).join(" · ");
 
   const groups: { title: string; items: NavItem[] }[] = [
-    { title: "Ажил", items: nav.filter((n) => ["/", "/chat", "/tasks", "/projects", "/calendar", "/plan", "/ideas", "/camps"].includes(n.href)) },
+    { title: "Ажил", items: nav.filter((n) => ["/", "/chat", "/tasks", "/projects", "/plan", "/ideas", "/camps"].includes(n.href)) },
     ...(admin ? [{ title: "Удирдлага", items: nav.filter((n) => ["/team", "/reports", "/finance", "/guideline"].includes(n.href)) }] : []),
     { title: "Туслах", items: nav.filter((n) => n.href === "/agent" || n.href === "/office") },
   ];
@@ -170,11 +168,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           collapsed ? "w-[76px]" : "w-[248px]",
         )}
       >
-        <div className={cn("flex items-center gap-2 pt-1 pb-4", collapsed ? "flex-col" : "px-1.5")}>
+        <div className={cn("flex items-center gap-2 pt-0.5 pb-3", collapsed ? "flex-col" : "px-1.5")}>
           <Link href="/" className="flex min-w-0 items-center gap-2.5" title="Самбар">
-            <img src="/icon.svg" alt="" className="size-10 shrink-0 rounded-xl" />
+            <img src="/icon.svg" alt="" className="size-8 shrink-0 rounded-[10px]" />
             {!collapsed && (
-              <span className="text-[19px] tracking-tight">
+              <span className="text-[17px] tracking-tight">
                 <b className="font-semibold">zuca</b>
                 <span className="font-light text-zinc-500">ops</span>
               </span>
@@ -189,10 +187,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="scroll-thin -mx-1 flex-1 space-y-4 overflow-y-auto px-1">
+        <nav className="scroll-thin -mx-1 flex-1 space-y-2.5 overflow-y-auto px-1">
           {groups.map((g) => (
-            <div key={g.title} className="space-y-1">
-              {!collapsed && <div className="px-3 pb-0.5 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">{g.title}</div>}
+            <div key={g.title} className="space-y-0.5">
+              {!collapsed && <div className="px-3 text-[9.5px] font-semibold tracking-wider text-zinc-400 uppercase">{g.title}</div>}
               {g.items.map((n) => {
                 const on = isActive(n.href);
                 return (
@@ -201,20 +199,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     href={n.href}
                     title={collapsed ? n.label : undefined}
                     className={cn(
-                      "relative flex h-11 items-center gap-3 rounded-full text-sm font-medium transition",
-                      collapsed ? "justify-center" : "px-3.5",
+                      "relative flex h-[30px] items-center gap-2.5 rounded-full text-[13px] font-medium transition",
+                      collapsed ? "justify-center" : "px-3",
                       on
                         ? "bg-neutral-900 text-white shadow-sm dark:bg-white dark:text-neutral-900"
                         : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900",
                     )}
                   >
-                    <n.icon size={18} className="shrink-0" />
+                    <n.icon size={16} className="shrink-0" />
                     {!collapsed && <span className="flex-1 truncate">{n.label}</span>}
                     {!!n.badge &&
                       (collapsed ? (
-                        <span className={cn("absolute top-2 right-3 size-2 rounded-full", n.tone)} />
+                        <span className={cn("absolute top-1 right-3 size-2 rounded-full", n.tone)} />
                       ) : (
-                        <span className={cn("tabular rounded-full px-1.5 text-[10.5px] leading-[18px] font-semibold", n.tone)}>{n.badge}</span>
+                        <span className={cn("tabular rounded-full px-1.5 text-[10px] leading-4 font-semibold", n.tone)}>{n.badge}</span>
                       ))}
                   </Link>
                 );
@@ -226,12 +224,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {!collapsed && !path.startsWith("/chat") && (
           <Link
             href="/chat"
-            className="mb-3 block rounded-[1.25rem] bg-gradient-to-br from-[#d6cbff] to-[#9d8bff] p-3.5 text-neutral-900 transition hover:-translate-y-0.5"
+            className="my-2 block rounded-2xl bg-gradient-to-br from-[#d6cbff] to-[#9d8bff] px-3 py-2 text-neutral-900 transition hover:-translate-y-0.5"
           >
-            <div className="flex items-center gap-1.5 text-sm font-semibold">
-              <Sparkles size={14} /> ZUCA AI
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold">
+              <Sparkles size={13} /> ZUCA AI
             </div>
-            <p className="mt-1 text-[11px] leading-snug opacity-75">Чатад ажлаа бич — AI хариуцагч, хугацаатай нь бүртгээд Telegram-аар мэдэгдэнэ.</p>
+            <p className="mt-0.5 text-[10.5px] leading-snug opacity-75">Чатад ажлаа бич — AI бүртгээд мэдэгдэнэ.</p>
           </Link>
         )}
 
@@ -247,12 +245,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               collapsed ? "p-0.5" : "flex-1 p-1 pr-2.5",
             )}
           >
-            <Avatar profile={me} size={36} className="ring-0" />
+            <Avatar profile={me} size={30} className="ring-0" />
             {!collapsed && (
               <>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{me.full_name}</span>
-                  <span className="block truncate text-[11px] text-zinc-500">{roleLabel}</span>
+                  <span className="block truncate text-[13px] font-medium">{me.full_name}</span>
+                  <span className="block truncate text-[10.5px] text-zinc-500">{roleLabel}</span>
                 </span>
                 <ChevronsUpDown size={14} className="shrink-0 text-zinc-400" />
               </>

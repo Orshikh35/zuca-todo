@@ -212,13 +212,7 @@ function ProjectInner() {
             {people.map(({ profile, total, done }) => (
               <li key={profile?.id ?? "none"} className="flex items-center gap-2.5">
                 <Avatar profile={profile} size={26} />
-                <Link
-                  href={profile ? `/calendar?who=${profile.id}` : "#"}
-                  className="w-28 truncate text-sm hover:underline"
-                  title={profile ? "Календарь нээх" : undefined}
-                >
-                  {profile?.full_name ?? "Хариуцагчгүй"}
-                </Link>
+                <span className="w-28 truncate text-sm">{profile?.full_name ?? "Хариуцагчгүй"}</span>
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
                   <div className="h-full rounded-full" style={{ width: `${(done / total) * 100}%`, background: project.color }} />
                 </div>
