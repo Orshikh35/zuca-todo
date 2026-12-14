@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Bot, Check, ExternalLink, Inbox, Loader2, Play, RotateCcw, Send, Trash2, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tile } from "@/components/bento";
 import { Office3D } from "@/components/office/office-3d";
@@ -40,7 +41,7 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 export default function OfficePage() {
-  const { me, mode, refresh, toast } = useStore();
+  const { me, mode, refresh, toast, tasks: opsTasks, profiles, profileById, updateTask } = useStore();
   const [state, setState] = useState<OfficeSnapshot | null>(null);
   const [tab, setTab] = useState<Tab>("board");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -99,12 +100,12 @@ export default function OfficePage() {
     }
   }
 
-  async function decide(ids: string[], action: ReviewAction, feedback?: string) {
+  async function decide(ids: string[], action: ReviewAction, feedback?: string, assigneeId?: string) {
     try {
-      const r = await call<{ decided: string[] }>("/api/office/review", { method: "POST", body: JSON.stringify({ ids, action, feedback }) });
+      const r = await call<{ decided: string[] }>("/api/office/review", { method: "POST", body: JSON.stringify({ ids, action, feedback, assignee_id: assigneeId }) });
       const done = new Set(r.decided);
       setState((s) => (s ? { ...s, pending: s.pending.filter((l) => !done.has(l.id)), decided7d: s.decided7d + done.size } : s));
-      toast(action === "task" ? "Ажил үүслээ" : action === "reject" ? `${done.size} ноорог татгалзлаа` : `${done.size} ноорог зөвшөөрлөө`);
+      toast(action === "task" ? `${(assigneeId && profileById.get(assigneeId)?.full_name) || "Танд"} ажил оноолоо` : action === "reject" ? `${done.size} ноорог татгалзлаа` : `${done.size} ноорог зөвшөөрлөө`);
       if (action === "task") void refresh().catch(() => {});
     } catch (e) {
       toast(e instanceof Error ? e.message : "Алдаа", "error");
@@ -169,6 +170,11 @@ export default function OfficePage() {
   const ran = agents.filter((a) => a.last_run).length;
   const canRun = admin && !!state?.ai && !running.length;
   const myTasks = tasks.filter((t) => t.created_by === state?.me);
+  // Агентын ноорогоос үүсэж ажилтанд оноогдсон ZUCA Ops-ийн ажил. Ажилтан зөвхөн өөрийнхийг, админ бүгдийг хүнээр нь харна.
+  const people = profiles.filter((p) => p.active && (p.access ?? "approved") === "approved");
+  const assigned = opsTasks.filter((t) => t.tags?.includes("AI-оффис") && t.status !== "done" && t.assignee_id && (admin || t.assignee_id === me?.id));
+  const assignedBy = people.map((p) => ({ p, list: assigned.filter((t) => t.assignee_id === p.id) })).filter((g) => g.list.length || admin);
+  const pickList = [...people].sort((a, b) => Number(a.id === me?.id) - Number(b.id === me?.id)).map((p) => ({ id: p.id, name: p.id === me?.id ? "Надад" : p.full_name }));
   const open = openId ? agentOf(openId) : undefined;
 
   const logRow = (l: OfficeLog) => {
@@ -375,6 +381,62 @@ export default function OfficePage() {
             </div>
           )}
 
+          {(admin || assigned.length > 0) && (
+            <Card className="p-4">
+              <Label>{admin ? "Ажилтнуудад оноосон ажил" : "Надад оноосон ажил"}</Label>
+              <div className={cn("grid gap-3", admin && assignedBy.length > 1 && "lg:grid-cols-2 xl:grid-cols-3")}>
+                {assignedBy.map(({ p, list }) => (
+                  <div key={p.id} className="min-w-0">
+                    {admin && (
+                      <div className="mb-1.5 flex items-center gap-2 text-sm font-medium">
+                        {p.id === me?.id ? "Би" : p.full_name}
+                        <span className="tabular rounded-full bg-zinc-100 px-1.5 text-[11px] leading-[18px] text-zinc-600">{list.length}</span>
+                      </div>
+                    )}
+                    {list.length ? (
+                      <ul className="space-y-2">
+                        {list.map((t) => (
+                          <li key={t.id} className="rounded-2xl border border-line p-3">
+                            <div className="text-sm font-medium">{t.title}</div>
+                            {t.description && <p className="mt-0.5 line-clamp-3 text-xs whitespace-pre-wrap text-zinc-500">{t.description}</p>}
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                              {t.due_date && <span>Хугацаа {t.due_date}</span>}
+                              <Link href="/tasks" className="font-medium hover:text-zinc-900">
+                                Ажлууд дээр нээх →
+                              </Link>
+                              <span className="ml-auto flex items-center gap-1">
+                                {admin && (
+                                  <select
+                                    value={t.assignee_id ?? ""}
+                                    onChange={(e) => void updateTask(t.id, { assignee_id: e.target.value })}
+                                    className="h-7 cursor-pointer rounded-full border border-line bg-transparent px-2 text-[11px]"
+                                    aria-label="Өөр хүнд шилжүүлэх"
+                                  >
+                                    {people.map((x) => (
+                                      <option key={x.id} value={x.id}>
+                                        {x.id === me?.id ? "Би" : x.full_name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                <button onClick={() => void updateTask(t.id, { status: "done" })} className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-neutral-900 px-2.5 font-medium text-white dark:bg-white dark:text-neutral-900">
+                                  <Check size={12} /> Дууссан
+                                </button>
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-zinc-400">Оноосон ажил алга</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {admin && <p className="mt-3 text-xs text-zinc-400">«Хянах» хэсэгт ноорог дээр «Хүнд оноох» дарж хуваарилна. Ажилтан бүр зөвхөн өөрт оноосныг харна.</p>}
+            </Card>
+          )}
+
           <Card className="p-4">
             <form
               className="grid gap-2 sm:grid-cols-[220px_1fr_auto]"
@@ -467,7 +529,7 @@ export default function OfficePage() {
         </>
       )}
 
-      {state && !state.needsSchema && tab === "review" && <ReviewQueue pending={pending} agents={agents} filter={filter} setFilter={setFilter} onDecide={decide} />}
+      {state && !state.needsSchema && tab === "review" && <ReviewQueue pending={pending} agents={agents} people={pickList} filter={filter} setFilter={setFilter} onDecide={decide} />}
 
       {state && !state.needsSchema && tab === "reports" && (
         <Card className="p-3">

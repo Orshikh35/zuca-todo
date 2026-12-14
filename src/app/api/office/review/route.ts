@@ -2,12 +2,13 @@ import { shiftDate, todayIn } from "@/lib/agent/digest";
 import type { OfficeLog } from "@/lib/office/team";
 import { isAdmin } from "@/lib/permissions";
 import { errorResponse, HttpError, requireMe } from "@/lib/server/context";
+import { notifyAssignee } from "@/lib/server/task-notify";
 import type { Task } from "@/lib/types";
 
 type Action = "approve" | "reject" | "task";
 
 /**
- * Ноорог шийдэх: зөвшөөрөх / татгалзах (санал бичиж болно) / ZUCA Ops-ийн ажил болгох.
+ * Ноорог шийдэх: зөвшөөрөх / татгалзах (санал бичиж болно) / ZUCA Ops-ийн ажил болгож ажилтанд оноох (assignee_id).
  * ids-ээр олныг нэг дор шийднэ. Шийдвэр, санал нь агентын дараагийн ажиллагаанд очно (office_brief).
  * Зөвшөөрсөн ч гадагш юу ч автоматаар явахгүй — илгээх, нийтлэхийг хүн өөрөө хийнэ.
  */
@@ -50,6 +51,8 @@ export async function POST(req: Request) {
         .single();
       if (ins.error) throw new HttpError(500, ins.error.message);
       task = ins.data as Task;
+      // Оноогдсон хүнд (өөр хүн бол) Telegram/имэйлээр мэдэгдэнэ — алдаа гарсан ч шийдвэрийг зогсоохгүй
+      await notifyAssignee(sb, task, { actorId: me.id, actorName: me.full_name }).catch(() => {});
     }
 
     const up = await sb

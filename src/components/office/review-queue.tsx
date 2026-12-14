@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ExternalLink, Inbox, ListPlus, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, Inbox, Loader2, UserPlus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Card, Empty } from "@/components/ui";
 import { PENDING_LIMIT, safeLink, type OfficeAgentRow, type OfficeLog } from "@/lib/office/team";
@@ -18,19 +18,23 @@ const isOld = (l: OfficeLog) => Date.now() - new Date(l.created_at).getTime() > 
 export function ReviewQueue({
   pending,
   agents,
+  people,
   filter,
   setFilter,
   onDecide,
 }: {
   pending: OfficeLog[];
   agents: OfficeAgentRow[];
+  /** Ажил оноож болох ажилтнууд */
+  people: { id: string; name: string }[];
   filter: string;
   setFilter: (agent: string) => void;
-  onDecide: (ids: string[], action: ReviewAction, feedback?: string) => Promise<void>;
+  onDecide: (ids: string[], action: ReviewAction, feedback?: string, assigneeId?: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -44,12 +48,13 @@ export function ReviewQueue({
   const old = pending.filter(isOld);
   const chosen = [...picked].filter((id) => pending.some((l) => l.id === id));
 
-  async function run(ids: string[], action: ReviewAction, feedback?: string) {
+  async function run(ids: string[], action: ReviewAction, feedback?: string, assigneeId?: string) {
     setBusy(ids.length === 1 ? ids[0] : "bulk");
     try {
-      await onDecide(ids, action, feedback);
+      await onDecide(ids, action, feedback, assigneeId);
       setPicked((s) => new Set([...s].filter((x) => !ids.includes(x))));
       setRejecting(null);
+      setAssigning(null);
       setNote("");
     } finally {
       setBusy(null);
@@ -175,6 +180,18 @@ export function ReviewQueue({
                           Болих
                         </Button>
                       </div>
+                    ) : assigning === l.id ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-zinc-500">Хэнд оноох вэ?</span>
+                        {people.map((p) => (
+                          <Button key={p.id} size="sm" variant="secondary" disabled={working} onClick={() => run([l.id], "task", undefined, p.id)}>
+                            {working ? <Loader2 size={13} className="animate-spin" /> : <UserPlus size={13} />} {p.name}
+                          </Button>
+                        ))}
+                        <Button size="sm" variant="ghost" onClick={() => setAssigning(null)}>
+                          Болих
+                        </Button>
+                      </div>
                     ) : (
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <Button size="sm" variant="primary" disabled={working} onClick={() => run([l.id], "approve")}>
@@ -183,8 +200,8 @@ export function ReviewQueue({
                         <Button size="sm" variant="secondary" disabled={working} onClick={() => (setRejecting(l.id), setNote(""))}>
                           <X size={13} /> Татгалзах
                         </Button>
-                        <Button size="sm" variant="secondary" disabled={working} onClick={() => run([l.id], "task")} title="ZUCA Ops-ийн ажил болгож өөртөө онооно">
-                          <ListPlus size={13} /> Ажил болгох
+                        <Button size="sm" variant="secondary" disabled={working} onClick={() => setAssigning(l.id)} title="ZUCA Ops-ийн ажил болгож ажилтанд онооно — зөвхөн тэр хүн оффис дээрээ харна">
+                          <UserPlus size={13} /> Хүнд оноох
                         </Button>
                         {link && (
                           <a href={link} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 px-2 text-xs font-medium text-zinc-500 hover:text-zinc-900">
