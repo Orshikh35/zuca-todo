@@ -1,11 +1,7 @@
-import { isAdmin } from "@/lib/permissions";
 import { errorResponse, HttpError, requireMe } from "@/lib/server/context";
 
-async function admin() {
-  const ctx = await requireMe();
-  if (!isAdmin(ctx.me)) throw new HttpError(403, "Зөвхөн админ");
-  return ctx;
-}
+// Батлагдсан ажилтан бүр агентад даалгавар өгч, өөрийн өгснийг удирдана — хэнийх болохыг RLS (v13) шалгана.
+const admin = requireMe;
 
 /** Агентад даалгавар өгөх. Агент дараагийн ажиллагаандаа (office_brief) хамгийн түрүүнд үүнийг авна. */
 export async function POST(req: Request) {
@@ -41,7 +37,7 @@ export async function PATCH(req: Request) {
       .select()
       .maybeSingle();
     if (error) throw new HttpError(500, error.message);
-    if (!data) throw new HttpError(404, "Даалгавар олдсонгүй");
+    if (!data) throw new HttpError(404, "Даалгавар олдсонгүй эсвэл таных биш");
     return Response.json({ task: data });
   } catch (e) {
     return errorResponse(e);
@@ -56,7 +52,7 @@ export async function DELETE(req: Request) {
     if (!id) throw new HttpError(400, "id шаардлагатай");
     const { data, error } = await sb.from("office_tasks").delete().eq("id", id).eq("status", "todo").select("id");
     if (error) throw new HttpError(500, error.message);
-    if (!data?.length) throw new HttpError(409, "Эхэлсэн даалгаврыг цуцлах боломжгүй");
+    if (!data?.length) throw new HttpError(409, "Зөвхөн өөрийн өгсөн, эхлээгүй даалгаврыг цуцална");
     return Response.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

@@ -47,7 +47,9 @@ export interface OfficeTask {
   title: string;
   detail: string;
   status: "todo" | "doing" | "done";
+  /** orshikh = хүн (багийн ажилтан) өгсөн, agent = агент хооронд */
   by: "orshikh" | "agent";
+  created_by: string | null;
   result: string | null;
   link: string | null;
   created_at: string;
@@ -61,6 +63,9 @@ export interface OfficeSnapshot {
   tasks: OfficeTask[];
   /** ANTHROPIC_API_KEY, service role тохируулсан эсэх — «Ажиллуулах» товч идэвхтэй байх нөхцөл */
   ai: boolean;
+  /** Нэвтэрсэн хүн админ эсэх ба түүний profile id */
+  admin: boolean;
+  me: string;
   decided7d: number;
   needsSchema?: boolean;
   error?: string;

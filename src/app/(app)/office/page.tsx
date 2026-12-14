@@ -15,7 +15,7 @@ type Tab = "board" | "review" | "reports";
 
 const KIND_LABEL = { review: "Ноорог", report: "Тайлан", note: "Тэмдэглэл" } as const;
 const STATUS_LABEL = { pending: "Хүлээгдэж буй", approved: "Зөвшөөрсөн", rejected: "Татгалзсан", expired: "Хугацаа дууссан" } as const;
-const EMPTY: OfficeSnapshot = { agents: [], pending: [], recent: [], tasks: [], ai: false, decided7d: 0 };
+const EMPTY: OfficeSnapshot = { agents: [], pending: [], recent: [], tasks: [], ai: false, admin: false, me: "", decided7d: 0 };
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init && { ...init, headers: { "Content-Type": "application/json" } });
@@ -51,7 +51,8 @@ export default function OfficePage() {
   /** Одоо гараар ажиллуулж буй агентууд */
   const [running, setRunning] = useState<string[]>([]);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
-  const admin = isAdmin(me);
+  // Админ: ноорог шийднэ, агент ажиллуулна. Ажилтан: агентуудыг харна, даалгавар өгнө, өөрийн даалгаврыг хянана.
+  const admin = state?.admin ?? isAdmin(me);
 
   const load = useCallback(async () => {
     try {
@@ -61,14 +62,14 @@ export default function OfficePage() {
     }
   }, []);
   useEffect(() => {
-    if (mode !== "supabase" || !admin) return;
+    if (mode !== "supabase") return;
     void load();
     const t = setInterval(() => document.visibilityState === "visible" && void load(), 60_000);
     return () => {
       clearInterval(t);
       if (poll.current) clearInterval(poll.current);
     };
-  }, [mode, admin, load]);
+  }, [mode, load]);
 
   const agents = useMemo(() => state?.agents ?? [], [state]);
   const pending = useMemo(() => state?.pending ?? [], [state]);
@@ -153,13 +154,6 @@ export default function OfficePage() {
     }
   }
 
-  if (!admin) {
-    return (
-      <Card className="p-6">
-        <Empty icon={<Bot size={28} />} title="Агентын оффис зөвхөн админд харагдана" />
-      </Card>
-    );
-  }
   if (mode !== "supabase") {
     return (
       <Card className="p-6">
@@ -173,7 +167,8 @@ export default function OfficePage() {
   const urgent = pending.filter((l) => l.urgent).length;
   const mine = tasks.filter((t) => t.status !== "done" && t.by === "orshikh");
   const ran = agents.filter((a) => a.last_run).length;
-  const canRun = !!state?.ai && !running.length;
+  const canRun = admin && !!state?.ai && !running.length;
+  const myTasks = tasks.filter((t) => t.created_by === state?.me);
   const open = openId ? agentOf(openId) : undefined;
 
   const logRow = (l: OfficeLog) => {
@@ -255,7 +250,7 @@ export default function OfficePage() {
           </span>
         </button>
 
-        {a.last_error && !busy && (
+        {admin && a.last_error && !busy && (
           <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-red-50 p-2 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
             <TriangleAlert size={13} className="mt-0.5 shrink-0" /> {a.last_error}
           </p>
@@ -282,7 +277,7 @@ export default function OfficePage() {
 
         {given.length > 0 && (
           <div className="mt-3">
-            <Label>Таны өгсөн даалгавар</Label>
+            <Label>{admin ? "Багийн өгсөн даалгавар" : "Миний өгсөн даалгавар"}</Label>
             <ul className="space-y-1">
               {given.map((t) => (
                 <li key={t.id} className="flex gap-2 text-sm">
@@ -295,7 +290,7 @@ export default function OfficePage() {
         )}
 
         <div className="mt-auto flex items-center gap-2 pt-4">
-          {n > 0 ? (
+          {!admin ? null : n > 0 ? (
             <button
               onClick={() => (setFilter(a.id), setTab("review"))}
               className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-neutral-900 px-3 text-xs font-medium text-white dark:bg-white dark:text-neutral-900"
@@ -317,8 +312,9 @@ export default function OfficePage() {
     <div className="space-y-5">
       <PageHeader
         title="Агентын оффис"
-        subtitle="12 AI ажилтан 3 хэлтэст хуваагдан ZUCA-гийн ажлыг бэлдэнэ. Гадагш юу ч өөрөө явуулахгүй — ноорог бүр таны шийдвэрийг хүлээнэ."
+        subtitle={admin ? "12 AI ажилтан 3 хэлтэст хуваагдан ZUCA-гийн ажлыг бэлдэнэ. Гадагш юу ч өөрөө явуулахгүй — ноорог бүр таны шийдвэрийг хүлээнэ." : "12 AI ажилтан 3 хэлтэст хуваагдан ZUCA-гийн ажлыг бэлдэнэ. Хэн юу хийж байгааг харж, өөртөө хэрэгтэй ажлыг даалгаарай."}
         actions={
+          admin && (
           <>
             <Segmented
               value={tab}
@@ -334,6 +330,7 @@ export default function OfficePage() {
               {running.length ? "Ажиллаж байна… (1-2 мин)" : "Бүгдийг ажиллуулах"}
             </Button>
           </>
+          )
         }
       />
 
@@ -347,7 +344,7 @@ export default function OfficePage() {
           <b>Supabase схем шинэчлэх шаардлагатай.</b> SQL Editor дээр <code>supabase/migrations/v12-agent-office.sql</code>-ийг ажиллуулна уу.
         </Card>
       )}
-      {state && !state.needsSchema && !state.ai && (
+      {state && !state.needsSchema && admin && !state.ai && (
         <Card className="p-5 text-sm">
           <b>Агентууд ажиллах боломжгүй байна.</b> Vercel → Environment Variables-д <code>ANTHROPIC_API_KEY</code> болон <code>SUPABASE_SERVICE_ROLE_KEY</code>-г оруулаад дахин deploy хийнэ үү.
         </Card>
@@ -356,19 +353,27 @@ export default function OfficePage() {
 
       {state && !state.needsSchema && tab === "board" && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Tile
-              title="Таныг хүлээж буй ноорог"
-              value={pending.length}
-              caption={urgent ? `${urgent} яаралтай` : "Яаралтай зүйлгүй"}
-              chip={urgent ? { text: "Яаралтай", tone: "bad" } : null}
-              icon={<Inbox size={16} />}
-              onClick={() => (setFilter("all"), setTab("review"))}
-            />
-            <Tile title="Одоо ажиллаж буй" value={`${working.length}/${agents.length}`} caption={working.map((a) => a.name).join(", ") || (ran ? "Одоо бүгд амарч байна" : "Хараахан ажиллуулаагүй")} />
-            <Tile title="Таны өгсөн даалгавар" value={mine.length} caption={mine.length ? "Агентууд эхэлж үүнийг хийнэ" : "Доороос даалгавар өгч болно"} />
-            <Tile title="7 хоногт шийдсэн" value={state.decided7d} caption="Таны шийдвэрээс агентууд суралцана" />
-          </div>
+          {admin ? (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Tile
+                title="Таныг хүлээж буй ноорог"
+                value={pending.length}
+                caption={urgent ? `${urgent} яаралтай` : "Яаралтай зүйлгүй"}
+                chip={urgent ? { text: "Яаралтай", tone: "bad" } : null}
+                icon={<Inbox size={16} />}
+                onClick={() => (setFilter("all"), setTab("review"))}
+              />
+              <Tile title="Одоо ажиллаж буй" value={`${working.length}/${agents.length}`} caption={working.map((a) => a.name).join(", ") || (ran ? "Одоо бүгд амарч байна" : "Хараахан ажиллуулаагүй")} />
+              <Tile title="Багийн өгсөн даалгавар" value={mine.length} caption={mine.length ? "Агентууд эхэлж үүнийг хийнэ" : "Доороос даалгавар өгч болно"} />
+              <Tile title="7 хоногт шийдсэн" value={state.decided7d} caption="Таны шийдвэрээс агентууд суралцана" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <Tile title="Миний өгсөн даалгавар" value={myTasks.filter((t) => t.status !== "done").length} caption="Агент хийж дуусаагүй" />
+              <Tile title="Дууссан" value={myTasks.filter((t) => t.status === "done").length} caption="Сүүлийн 7 хоногт" />
+              <Tile className="col-span-2 lg:col-span-1" title="Одоо ажиллаж буй" value={`${working.length}/${agents.length}`} caption={working.map((a) => a.name).join(", ") || "Агентууд өглөө бүр 06:00-д ажиллана"} />
+            </div>
+          )}
 
           <Card className="p-4">
             <form
@@ -394,6 +399,32 @@ export default function OfficePage() {
                 {saving ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Даалгавар өгөх
               </Button>
             </form>
+            {myTasks.length > 0 && (
+              <div className="mt-4">
+                <Label>Миний өгсөн даалгавар</Label>
+                <ul className="grid gap-2 lg:grid-cols-2">
+                  {myTasks.map((t) => (
+                    <li key={t.id} className="flex gap-3 rounded-2xl border border-line p-3">
+                      <span className="mt-1.5">
+                        <Dot hex={agentOf(t.agent)?.hex ?? "#a1a1aa"} pulse={t.status === "doing"} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block text-sm font-medium", t.status === "done" && "text-zinc-500")}>{t.title}</span>
+                        <span className="block text-xs text-zinc-500">
+                          {agentOf(t.agent)?.name ?? t.agent} · {t.status === "todo" ? "Дараагийн ажиллагаанд хийнэ" : t.status === "doing" ? "Хийж байна" : `Дууссан · ${relativeTime(t.done_at ?? t.created_at)}`}
+                        </span>
+                        {t.result && <span className="mt-1 block text-xs whitespace-pre-wrap text-zinc-700">→ {t.result}</span>}
+                      </span>
+                      {t.status === "todo" && (
+                        <button onClick={() => dropTask(t)} title="Цуцлах" className="h-fit cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600">
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Card>
 
           <Office3D
@@ -423,9 +454,11 @@ export default function OfficePage() {
                     </h2>
                     <p className="text-xs text-zinc-500">{info?.does}</p>
                   </div>
-                  <Button size="sm" variant="secondary" disabled={!canRun} onClick={() => run(list.map((a) => a.id), team)}>
-                    {teamRunning ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} {team}-ийг ажиллуулах
-                  </Button>
+                  {admin && (
+                    <Button size="sm" variant="secondary" disabled={!canRun} onClick={() => run(list.map((a) => a.id), team)}>
+                      {teamRunning ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} {team}-ийг ажиллуулах
+                    </Button>
+                  )}
                 </div>
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map(agentCard)}</div>
               </section>
@@ -449,7 +482,8 @@ export default function OfficePage() {
         title={open ? open.name : ""}
         subtitle={open && `${open.role} · ${open.team} · ${open.schedule}`}
         footer={
-          open && (
+          open &&
+          admin && (
             <Button variant="primary" disabled={!canRun} onClick={() => run([open.id], open.name)}>
               {running.includes(open.id) ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} {open.name}-г одоо ажиллуулах
             </Button>
@@ -458,7 +492,7 @@ export default function OfficePage() {
       >
         {open && (
           <div className="space-y-5">
-            {open.last_error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">Сүүлийн ажиллагаа алдаатай: {open.last_error}</p>}
+            {admin && open.last_error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">Сүүлийн ажиллагаа алдаатай: {open.last_error}</p>}
             <div>
               <Label>Юу олсон · {open.last_run ? relativeTime(open.last_run) : "ажиллаагүй"}</Label>
               <p className="text-sm leading-relaxed whitespace-pre-wrap">{open.summary || "Хараахан ажиллаагүй байна."}</p>
@@ -505,6 +539,7 @@ export default function OfficePage() {
                 <span className="text-xs font-medium text-zinc-500">Хянах →</span>
               </button>
             )}
+            {admin && (
             <div>
               <Label>Сүүлийн ажил</Label>
               {state?.recent.some((l) => l.agent === open.id) ? (
@@ -513,6 +548,7 @@ export default function OfficePage() {
                 <p className="text-xs text-zinc-400">Одоогоор алга</p>
               )}
             </div>
+            )}
           </div>
         )}
       </Drawer>

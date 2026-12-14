@@ -222,7 +222,7 @@ GitHub руу push → Vercel дээр import → Environment Variables-д Supab
 
 ## Агентын оффис (v12)
 
-`/office` хуудас (зөвхөн админ) — 12 AI ажилтан 3 хэлтэст хуваагдан ажиллана. ZUCA Ops өөрөө ажиллуулна: өглөө бүр **06:00**-д (Vercel Cron `0 22 * * *` UTC → `/api/cron/office`), мөн хуудасны **«Ажиллуулах»** товчоор (бүгд / нэг хэлтэс / нэг агент).
+`/office` хуудас — 12 AI ажилтан 3 хэлтэст хуваагдан ажиллана. **Бүх ажилтан** агентуудыг харж, даалгавар өгч, өөрийн өгсөн даалгаврын явц, үр дүнг харна (v13). Ноорог шийдэх, тайлан унших, агент ажиллуулах нь **зөвхөн админд**. ZUCA Ops өөрөө ажиллуулна: өглөө бүр **06:00**-д (Vercel Cron `0 22 * * *` UTC → `/api/cron/office`), мөн хуудасны **«Ажиллуулах»** товчоор (бүгд / нэг хэлтэс / нэг агент).
 
 | Хэлтэс | Агентууд |
 |---|---|
@@ -236,5 +236,5 @@ GitHub руу push → Vercel дээр import → Environment Variables-д Supab
 - Агент юу ч илгээхгүй, нийтлэхгүй, ажил шууд үүсгэхгүй. Claude-д утас, имэйл, эцэг эхийн нэр очихгүй — зөвхөн нэгтгэсэн тоо, ажлын гарчиг, зуслан ба ажилтны нэр. Софтверийн агентууд кодыг уншихгүй, төлөвлөгөө л гаргана.
 - Чанарын хязгаар өгөгдлийн санд: агент бүр ≤6 хүлээгдэж буй ноорог, ижил `ref` давхардахгүй (шинэчлэгдэнэ), шийдсэн `ref` 30 хоног дахин орохгүй, 14 хоногт автоматаар хаагдана.
 
-Тохиргоо: `supabase/migrations/v12-agent-office.sql` (хүснэгт `office_agents`, `office_logs`, `office_tasks`, `office_docs` + `office_*` функц), `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`. Унтраах бол `OFFICE_ENABLED=0`. Код: `src/lib/server/office-team.ts` (агентууд, заавар), `src/lib/server/office.ts` (өгөгдлийн харагдац).
+Тохиргоо: `supabase/migrations/v12-agent-office.sql`, `v13-office-for-team.sql` (хүснэгт `office_agents`, `office_logs`, `office_tasks`, `office_docs` + `office_*` функц), `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`. Унтраах бол `OFFICE_ENABLED=0`. Код: `src/lib/server/office-team.ts` (агентууд, заавар), `src/lib/server/office.ts` (өгөгдлийн харагдац).
 

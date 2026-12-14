@@ -346,9 +346,11 @@ export function Office3D({
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-brand-500" /> Дэлгэц асаалттай = ажиллаж байна
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="rounded-full bg-neutral-900 px-1.5 text-[10px] leading-4 text-white dark:bg-white dark:text-neutral-900">3</span> Таныг хүлээж буй ноорог
-        </span>
+        {Object.keys(pendingBy).length > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="rounded-full bg-neutral-900 px-1.5 text-[10px] leading-4 text-white dark:bg-white dark:text-neutral-900">3</span> Таныг хүлээж буй ноорог
+          </span>
+        )}
       </div>
     </div>
   );

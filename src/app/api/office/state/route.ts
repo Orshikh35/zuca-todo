@@ -5,11 +5,12 @@ import { errorResponse, HttpError, requireMe } from "@/lib/server/context";
 
 const LOG_COLS = "id,agent,kind,title,link,ref,status,urgent,due,feedback,reviewed_at,task_id,created_at,updated_at";
 
-/** Агентын оффисын бүх төлөв: агентууд, хүлээгдэж буй ноорог (бүтэн эхтэй), сүүлийн тайлан, даалгавар */
+/** Агентын оффисын төлөв. Админ: бүгд. Ажилтан: агентууд ба өөрийн өгсөн даалгавар. */
 export async function GET() {
   try {
     const { sb, me } = await requireMe();
-    if (!isAdmin(me)) throw new HttpError(403, "Зөвхөн админ");
+    // Ажилтан: агентууд + өөрийн өгсөн даалгавар (RLS). Ноорог, тайланг RLS зөвхөн админд өгнө.
+    const admin = isAdmin(me);
     const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
     const [agents, pending, recent, tasks, decided] = await Promise.all([
       sb.from("office_agents").select("*").order("sort"),
@@ -21,7 +22,7 @@ export async function GET() {
     if (agents.error) {
       // 42P01 = хүснэгт байхгүй (schema v12 ажиллуулаагүй)
       if (agents.error.code === "42P01" || agents.error.code === "PGRST205" || /office_agents/.test(agents.error.message)) {
-        return Response.json({ agents: [], pending: [], recent: [], tasks: [], ai: false, decided7d: 0, needsSchema: true } satisfies OfficeSnapshot);
+        return Response.json({ agents: [], pending: [], recent: [], tasks: [], ai: false, admin, me: me.id, decided7d: 0, needsSchema: true } satisfies OfficeSnapshot);
       }
       throw new HttpError(500, agents.error.message);
     }
@@ -33,6 +34,8 @@ export async function GET() {
       recent: recent.data,
       tasks: tasks.data,
       ai: aiConfigured() && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+      admin,
+      me: me.id,
       decided7d: decided.count ?? 0,
     } as OfficeSnapshot);
   } catch (e) {
