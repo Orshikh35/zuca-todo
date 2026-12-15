@@ -15,8 +15,10 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { shiftDate } from "../agent/digest";
+import { PosterSpecSchema } from "../office/poster";
 import { PENDING_LIMIT } from "../office/team";
 import { AI_MODEL, AgentError, aiConfigured, anthropic } from "./ai";
+import { posterLink } from "./poster";
 import { analyticsData, campsData, common, leadershipData, loadOfficeData, marketingData, pipelineData, supportData, type OfficeData } from "./office";
 
 const TeamOutSchema = z.object({
@@ -49,6 +51,15 @@ const TeamOutSchema = z.object({
     .describe("Өөр агентад дамжуулах ажил (0-2). Зөвхөн таны ажлын үргэлжлэл болох, тэр агентын мэргэжилд таарах зүйл"),
 });
 type TeamOut = z.infer<typeof TeamOutSchema>;
+
+/** Энхжин брифээс гадна бэлэн постерын тодорхойлолт гаргана — /api/office/poster зураг болгоно */
+const DesignerOutSchema = TeamOutSchema.extend({
+  posters: z
+    .array(z.object({ ref: z.string().describe("Аль ноорогт (drafts[].ref) хамаарах вэ — яг ижил ref"), poster: PosterSpecSchema }))
+    .describe("Постерын бриф ноорог бүрт нэг постер. Видеоны зохиол зэрэг постер биш ноорогт бүү үүсгэ"),
+});
+type DesignerOut = z.infer<typeof DesignerOutSchema>;
+const POSTER_AGENTS = new Set(["enkhjin"]);
 
 // Тогтмол — prompt cache-д тохиромжтой байлгахын тулд огноо, нэр оруулахгүй
 const BASE = `Та бол ZUCA (zuca.mn — Монголын хүүхдийн зуслан, дугуйлан, секцийн хайлт, бүртгэл, төлбөрийн платформ) компанийн AI ажилтан. Компани 3 хэлтэстэй: Маркетинг, Софтвер, Бизнес. Та өөрийн албан тушаалын ажлыг хийж, үр дүнгээ үүсгэн байгуулагч Оршиход ойлгомжтой тайлагнана.
@@ -159,7 +170,7 @@ const TEAM: TeamAgent[] = [
   {
     id: "enkhjin",
     focus:
-      "Та Энхжин — контент дизайнер (Маркетинг). Сарааны постуудад (from_saraa) дизайны бриф бэлд: хэмжээ, гол дүрслэл, ZUCA баавгай маскотын байрлал, өнгө, зураг дээрх текст. Аль хэдийн бриф бичсэн постыг давтахгүй. Сарааны пост байхгүй бол ойрын ээлжүүдэд тохирох богино видеоны зохиол санал болго.",
+      "Та Энхжин — контент дизайнер (Маркетинг). Сарааны постуудад (from_saraa) дизайны бриф бэлд: хэмжээ, гол дүрслэл, ZUCA баавгай маскотын байрлал, өнгө, зураг дээрх текст. Аль хэдийн бриф бичсэн постыг давтахгүй. Сарааны пост байхгүй бол ойрын ээлжүүдэд тохирох богино видеоны зохиол санал болго. Постерын бриф бүрт posters талбарт бэлэн постерын тодорхойлолт бөглө — систем түүгээр жинхэнэ зураг (PNG) гаргаж ноорогт хавсаргана. Постер дээр үг цөөн байна: 2 мөр том гарчиг, огнооны наалт, 2-5 зуслан (нэр, огноо, үнэ), нэг уриалга. Зуслан, огноо, үнийг зөвхөн өгөгдөл болон Сарааны постоос ав; мэдэхгүй үнийг хоосон үлдээ.",
     data: (c) => ({ from_saraa: from(c, "saraa"), marketing: { upcoming_shifts_120d: marketingData(c.d).upcoming_shifts_120d.slice(0, 15) } }),
   },
   {
@@ -273,7 +284,7 @@ async function runOne(sb: SupabaseClient, a: TeamAgent, c: Ctx, team: { agent: s
     const res = await anthropic().beta.messages.parse({
       model: AI_MODEL,
       max_tokens: 8000,
-      output_config: { effort: a.id === "bold" ? "medium" : "low", format: betaZodOutputFormat(TeamOutSchema) },
+      output_config: { effort: a.id === "bold" ? "medium" : "low", format: betaZodOutputFormat(POSTER_AGENTS.has(a.id) ? DesignerOutSchema : TeamOutSchema) },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: [
@@ -289,15 +300,18 @@ async function runOne(sb: SupabaseClient, a: TeamAgent, c: Ctx, team: { agent: s
     const summary = clean(out.summary, 1200);
     const next = out.plan.slice(0, 3).map((p) => ({ title: clean(p.title, 160), why: clean(p.why, 300) }));
 
+    // Постерын тодорхойлолт → бэлэн зургийн холбоос (ноорогийн «Постер» товч)
+    const posters = new Map(((out as Partial<DesignerOut>).posters ?? []).map((p) => [slug(p.ref), p.poster]));
     for (const dr of out.drafts.slice(0, slots)) {
       const days = Math.min(30, Math.max(1, Math.round(dr.due_in_days || 14)));
+      const poster = posters.get(slug(dr.ref));
       await rpc(sb, "office_log_add", {
         p_agent: a.id,
         p_kind: "review",
         p_title: clean(dr.title, 200),
         p_body: clean(dr.body, 20000),
         p_ref: slug(dr.ref) || null,
-        p_link: null,
+        p_link: poster ? posterLink(poster) : null,
         p_urgent: Boolean(dr.urgent),
         p_due: shiftDate(c.d.date, days),
       });
