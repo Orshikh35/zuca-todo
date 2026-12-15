@@ -3,6 +3,7 @@
 import { Check, ChevronDown, ExternalLink, Inbox, Loader2, UserPlus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Card, Empty } from "@/components/ui";
+import { isPosterLink } from "@/lib/office/poster";
 import { PENDING_LIMIT, safeLink, type OfficeAgentRow, type OfficeLog } from "@/lib/office/team";
 import { cn, relativeTime } from "@/lib/utils";
 
@@ -205,7 +206,7 @@ export function ReviewQueue({
                         </Button>
                         {link && (
                           <a href={link} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 px-2 text-xs font-medium text-zinc-500 hover:text-zinc-900">
-                            <ExternalLink size={13} /> Холбоос
+                            <ExternalLink size={13} /> {isPosterLink(link) ? "Постер (PNG)" : "Холбоос"}
                           </a>
                         )}
                       </div>
