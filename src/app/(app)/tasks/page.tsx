@@ -8,6 +8,7 @@ import { Board, type BoardColumn } from "@/components/board";
 import { QuickAdd } from "@/components/tasks/quick-add";
 import { TaskCard } from "@/components/tasks/task-card";
 import { TaskModal, type TaskDraft } from "@/components/tasks/task-modal";
+import { UrgentRequests } from "@/components/tasks/urgent-requests";
 import { Avatar, Button, PageHeader, Segmented, Select } from "@/components/ui";
 import { PRIORITIES, STATUSES } from "@/lib/constants";
 import { useStore } from "@/lib/data/store";
@@ -170,6 +171,8 @@ function TasksInner() {
           </>
         }
       />
+
+      <UrgentRequests onOpen={(task) => setModal({ task })} />
 
       {/* Bento товчоо */}
       <div className="mb-5 flex flex-wrap gap-4">

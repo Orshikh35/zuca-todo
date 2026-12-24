@@ -7,6 +7,7 @@ import { AiPanel } from "@/components/agent/ai-panel";
 import { CardTitle, Donut, PillBars, Tile } from "@/components/bento";
 import { CampDrawer } from "@/components/camps/camp-drawer";
 import { TaskModal, type TaskDraft } from "@/components/tasks/task-modal";
+import { UrgentRequests } from "@/components/tasks/urgent-requests";
 import { Avatar, Card, PriorityChip } from "@/components/ui";
 import { PRIORITIES, PRIORITY_RANK, STATUSES } from "@/lib/constants";
 import { completeness } from "@/lib/completeness";
@@ -96,6 +97,8 @@ export default function Dashboard() {
           </button>
         </div>
       </div>
+
+      <UrgentRequests onOpen={setOpenTask} />
 
       {/* Bento: зүүн — ажил, баруун — zuca.mn. Flex тул өргөнд зөөлөн зохицно */}
       <div className="flex flex-wrap items-start gap-4">
