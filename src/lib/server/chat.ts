@@ -1,24 +1,28 @@
 /**
  * Чатын мессежийг AI-аар боловсруулах урсгал:
  * мессеж → shouldProcess → runAgent (ажил үүсгэх/шинэчлэх) → AI хариу мессеж + ai_state.
+ * Гаднаас ирсэн (external) мессежийг AI дахин бичихгүй — runIntake эх бичвэрээр нь ажил болгоно.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIn } from "../agent/digest";
 import type { Channel, Message, Profile, Task } from "../types";
 import { aiConfigured } from "./ai";
 import { runAgent, type AgentResult, type CampLite, type ChatLine } from "./chat-agent";
+import { runIntake } from "./intake";
 
 const MENTION = /(^|[\s(])@(ai|zuca|туслах|бот)(?=$|[\s,.:;!?)])/iu;
 export const isMentioned = (text: string) => MENTION.test(text);
 
 /** Энэ мессежийг AI уншиж ажил болгох эсэх */
 export function shouldProcess(channel: Pick<Channel, "ai_mode" | "kind">, msg: Pick<Message, "body" | "author_kind">) {
-  if (!aiConfigured()) return false;
   if (msg.author_kind === "ai" || msg.author_kind === "system") return false;
   if (channel.ai_mode === "off") return false;
+  // Гаднын хүсэлт AI-гүйгээр ажил болдог тул AI-ийн тохиргооноос хамаарахгүй
+  if (msg.author_kind === "external" && channel.ai_mode !== "mention") return true;
+  if (!aiConfigured()) return false;
   const mentioned = isMentioned(msg.body);
   if (channel.ai_mode === "mention") return mentioned;
-  if (mentioned || channel.kind === "inbox" || msg.author_kind === "external") return true;
+  if (mentioned || channel.kind === "inbox") return true;
   // «за», «баярлалаа», «ок» зэрэг богино хариуг алгасна
   return msg.body.trim().length >= 12;
 }
@@ -95,6 +99,27 @@ export async function processMessage(
   const replyAuthor = opts.invoker?.id ?? (msg.author_kind === "user" ? msg.author_id : null);
   try {
     const ctx = await loadAgentContext(sb);
+    // Хүн гараар дарсан бол санал биш шууд үүсгэнэ
+    const mode = channel.ai_mode === "suggest" && !opts.force ? "suggest" : "auto";
+    if (msg.author_kind === "external") {
+      const res = await runIntake({ sb, msg, mode, forced: !!opts.force, people: ctx.people, camps: ctx.camps, load: ctx.load });
+      if (res.reply) {
+        const { error } = await sb.from("messages").insert({
+          channel_id: channel.id,
+          author_id: replyAuthor,
+          author_kind: "ai",
+          body: res.reply,
+          reply_to: msg.id,
+          source: "app",
+          task_ids: res.created.map((t) => t.id),
+          proposals: res.proposals.length ? res.proposals : null,
+        });
+        if (error) throw new Error(`Хариу хадгалахад: ${error.message}`);
+      }
+      await setState(res.reply ? "done" : "skipped");
+      return { ok: true, reply: res.reply, created: res.created };
+    }
+
     const byId = new Map(ctx.people.map((p) => [p.id, p]));
     const { data: prev } = await sb
       .from("messages")
@@ -119,13 +144,12 @@ export async function processMessage(
       channel,
       mentioned,
       forced: opts.force,
-      // Хүн гараар дарсан бол санал биш шууд үүсгэнэ
-      mode: channel.ai_mode === "suggest" && !opts.force ? "suggest" : "auto",
+      mode,
       history,
       ...ctx,
       today: todayIn(),
       messageId: msg.id,
-      taskSource: msg.source === "intake" ? "intake" : "chat",
+      taskSource: "chat",
     });
 
     const acted = res.created.length + res.updated.length + res.proposals.length > 0;
