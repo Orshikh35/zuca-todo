@@ -8,6 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shiftDate, todayIn } from "../agent/digest";
 import { completeness } from "../completeness";
+import { CHECK_TAG, intakeLabel } from "../intake";
 import type { Camp, Profile, Task } from "../types";
 
 interface Shift {
@@ -101,7 +102,7 @@ export function common(d: OfficeData) {
     .sort((a, b) => (a.due_date ?? "9").localeCompare(b.due_date ?? "9"))
     .slice(0, 80)
     .map((t) => ({
-      title: t.title,
+      title: t.source === "intake" ? intakeLabel(t.title) : t.title,
       status: t.status,
       priority: t.priority,
       due: t.due_date,
@@ -229,11 +230,14 @@ export function marketingData(d: OfficeData) {
 
 export function supportData(d: OfficeData) {
   const name = new Map(d.profiles.map((p) => [p.id, p.full_name]));
+  const campName = new Map(d.camps.map((c) => [c.id, c.name]));
   const intake = d.tasks
     .filter((t) => t.source === "intake")
     .map((t) => ({
-      // Гарчгийг л өгнө — тайлбарт эцэг эхийн утас, имэйл байж болно
-      title: t.title,
+      // Төрлийг л өгнө — гарчиг, тайлбарт эцэг эх, багшийн нэр, утас байдаг
+      title: intakeLabel(t.title),
+      camp: t.camp_id ? campName.get(t.camp_id) ?? "" : "",
+      suspected_test: t.tags.includes(CHECK_TAG),
       status: t.status,
       priority: t.priority,
       created: ubDate(t.created_at),

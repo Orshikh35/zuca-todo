@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { Select } from "@/components/ui";
 import { useStore } from "@/lib/data/store";
 import { isAdmin, isApproved } from "@/lib/permissions";
-import { openRequests, phoneIn, SOON_DAYS, waitingDays, weakShifts } from "@/lib/requests";
+import { isDoubtful, messageIn, openRequests, phoneIn, SOON_DAYS, waitingDays, weakShifts } from "@/lib/requests";
 import type { Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useZucaLive } from "@/lib/zuca/hooks";
@@ -24,7 +24,9 @@ export function UrgentRequests({ onOpen, className }: { onOpen: (t: Task) => voi
   const showWeak = admin && weak.count > 0;
   if (!list.length && !showWeak) return null;
 
-  const orphan = list.filter((t) => !t.assignee_id).length;
+  const real = list.filter((t) => !isDoubtful(t));
+  const orphan = real.filter((t) => !t.assignee_id).length;
+  const doubtful = list.length - real.length;
 
   return (
     <section aria-label="Хариу хүлээж буй захиалга" className={cn("glass mb-5 rounded-[1.75rem] p-5 ring-1 ring-red-500/40 sm:p-6", className)}>
@@ -33,7 +35,13 @@ export function UrgentRequests({ onOpen, className }: { onOpen: (t: Task) => voi
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-lg font-semibold tracking-tight">Эхлээд эдэнд хариу өгөөрэй</h2>
             <p className="text-sm text-zinc-500">
-              {list.length} хүсэлт хүлээж байна{orphan > 0 && `, ${orphan} нь хариуцагчгүй`}
+              {[
+                real.length > 0 && `${real.length} хүсэлт хүлээж байна`,
+                orphan > 0 && `${orphan} нь хариуцагчгүй`,
+                doubtful > 0 && `${doubtful} нь туршилт байж магадгүй`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </p>
           </div>
           <ul className="mt-3 divide-y divide-zinc-100">
@@ -63,9 +71,11 @@ function RequestRow({ t, admin, onOpen }: { t: Task; admin: boolean; onOpen: () 
   const { me, profiles, profileById, campById, updateTask, toast } = useStore();
   const days = waitingDays(t.created_at);
   const phone = phoneIn(t.description);
+  const message = messageIn(t.description);
   const camp = t.camp_id ? campById.get(t.camp_id) : null;
   const owner = t.assignee_id ? profileById.get(t.assignee_id) : null;
-  const sub = [camp?.name, t.status === "in_progress" ? "Хийж байна" : t.status === "review" ? "Шалгаж байна" : null].filter(Boolean).join(" · ");
+  const doubt = isDoubtful(t);
+  const sub = [doubt ? "Туршилт байж магадгүй, эхлээд шалгаарай" : null, camp?.name, t.status === "in_progress" ? "Хийж байна" : t.status === "review" ? "Шалгаж байна" : null].filter(Boolean).join(" · ");
   const btn = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition";
 
   const resolve = async () => {
@@ -77,12 +87,13 @@ function RequestRow({ t, admin, onOpen }: { t: Task; admin: boolean; onOpen: () 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3.5">
       <button onClick={onOpen} className="flex min-w-0 flex-[1_1_320px] cursor-pointer items-center gap-4 text-left">
-        <span className={cn("w-14 shrink-0 text-center", days >= 1 ? "text-red-600" : "text-zinc-600")}>
-          <span className="tabular block text-2xl leading-none font-semibold">{days || "Шинэ"}</span>
+        <span className={cn("w-14 shrink-0 text-center", days >= 1 && !doubt ? "text-red-600" : "text-zinc-500")}>
+          <span className={cn("tabular block leading-none font-semibold", days ? "text-2xl" : "text-sm")}>{days || "Шинэ"}</span>
           {days > 0 && <span className="mt-1 block text-[11px]">хоног</span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm leading-snug font-medium">{t.title}</span>
+          {message && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-600">«{message}»</span>}
           {sub && <span className="mt-0.5 block truncate text-xs text-zinc-500">{sub}</span>}
         </span>
       </button>
