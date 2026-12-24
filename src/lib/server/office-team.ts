@@ -15,12 +15,17 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { shiftDate } from "../agent/digest";
+import { PosterSpecSchema } from "../office/poster";
 import { PENDING_LIMIT } from "../office/team";
 import { AI_MODEL, AgentError, aiConfigured, anthropic } from "./ai";
+import { posterLink } from "./poster";
 import { analyticsData, campsData, common, leadershipData, loadOfficeData, marketingData, pipelineData, supportData, type OfficeData } from "./office";
 
 const TeamOutSchema = z.object({
-  summary: z.string().describe("2-3 энгийн өгүүлбэр: өнөөдөр юу шалгасан, хамгийн чухал олдвор. Завгүй үүсгэн байгуулагч 10 секундэд ойлгохоор"),
+  headline: z
+    .string()
+    .describe("ГАНЦ өгүүлбэр, 90 тэмдэгтээс богино: өнөөдрийн хамгийн чухал үр дүн эсвэл олдвор. Хүн зөвхөн үүнийг уншаад ойлгоно. Дотоод ажиллагаа (ноорог нэмэх эрх, даалгавар ирээгүй, кодын нэр, ref) бичихгүй"),
+  points: z.array(z.string()).describe("0-3 баримт, тус бүр нэг богино өгүүлбэр (120 тэмдэгт хүртэл): хүн мэдэх эсвэл анхаарах ёстой зүйл. Гол өгүүлбэрийг давтахгүй"),
   plan: z
     .array(z.object({ title: z.string().describe("Үйл үгээр төгссөн богино гарчиг"), why: z.string().describe("Яагаад — нэг өгүүлбэр") }))
     .describe("Дараагийн удаа хийхээр төлөвлөж буй 1-3 тодорхой зүйл"),
@@ -28,7 +33,7 @@ const TeamOutSchema = z.object({
     .array(
       z.object({
         title: z.string().describe("Юуг батлуулах гэж байгаа нь шууд ойлгогдох гарчиг"),
-        body: z.string().describe("Бэлэн ноорог бүтнээрээ: постын текст, захидал, тодорхойлолт гэх мэт. Товч, цэгцтэй"),
+        body: z.string().describe("ХООСОН БАЙЖ БОЛОХГҮЙ. Бэлэн ноорог бүтнээрээ: постын текст, захидал, тодорхойлолт гэх мэт. Товч, цэгцтэй"),
         ref: z.string().describe("Сэдвийн тогтмол түлхүүр, латин жижиг үсэг ба зураас (ж.нь winter-camp-post). Ижил сэдэв бол ижил ref"),
         urgent: z.boolean().describe("Зөвхөн 3 хоногийн дотор шийдэх шаардлагатай бол true"),
         due_in_days: z.number().int().describe("Хэдэн хоногийн дараа хэрэггүй болох вэ (1-30)"),
@@ -50,14 +55,24 @@ const TeamOutSchema = z.object({
 });
 type TeamOut = z.infer<typeof TeamOutSchema>;
 
+/** Энхжин брифээс гадна бэлэн постерын тодорхойлолт гаргана — /api/office/poster зураг болгоно */
+const DesignerOutSchema = TeamOutSchema.extend({
+  posters: z
+    .array(z.object({ ref: z.string().describe("Аль ноорогт (drafts[].ref) хамаарах вэ — яг ижил ref"), poster: PosterSpecSchema }))
+    .describe("Постерын бриф ноорог бүрт нэг постер. Видеоны зохиол зэрэг постер биш ноорогт бүү үүсгэ"),
+});
+type DesignerOut = z.infer<typeof DesignerOutSchema>;
+const POSTER_AGENTS = new Set(["enkhjin"]);
+
 // Тогтмол — prompt cache-д тохиромжтой байлгахын тулд огноо, нэр оруулахгүй
 const BASE = `Та бол ZUCA (zuca.mn — Монголын хүүхдийн зуслан, дугуйлан, секцийн хайлт, бүртгэл, төлбөрийн платформ) компанийн AI ажилтан. Компани 3 хэлтэстэй: Маркетинг, Софтвер, Бизнес. Та өөрийн албан тушаалын ажлыг хийж, үр дүнгээ үүсгэн байгуулагч Оршиход ойлгомжтой тайлагнана.
 
 Оролт (JSON):
 - my_tasks: танд оноосон даалгавар. by = "orshikh" бол багийн хүн (Орших эсвэл ажилтан) өөрөө өгсөн — хамгийн түрүүнд үүнийг хий.
-- my_pending: таны өмнө бэлдээд шийдвэр хүлээж буй ноорог. Давтаж бүү бич; сайжруулах бол ижил ref-ээр шинэчил.
+- my_pending: таны өмнө бэлдээд шийдвэр хүлээж буй ноорог. Давтаж бүү бич; сайжруулах бол ижил ref-ээр шинэчил. needs_text = true бол текст нь хоосон хадгалагдсан — ижил ref, гарчгаар бүтэн текстийг нь заавал бич.
+- «Засах: …» гэсэн даалгавар: Орших ноорогийг буцаасан. detail доторх саналаар нь засаад, тэнд байгаа ref-ээр drafts-д бүтнээр нь бичиж, даалгаврыг done болго.
 - decisions: Оршихын сүүлийн шийдвэр ба санал. Татгалзсан зүйлийг давтахгүй, саналыг заавал мөрд.
-- draft_slots: энэ удаа нэмж болох ноорогийн тоо. 0 бол ноорог бичихгүй.
+- draft_slots: энэ удаа нэмж болох ШИНЭ ноорогийн тоо. 0 бол шинэ ноорог бичихгүй (my_pending-ийн ref-ээр шинэчилж болно). Энэ тухай тайланд бүү дурд.
 - team: бусад агентын сүүлийн дүгнэлт, ноорог — тэдний ажил дээр үргэлжлүүл, давхардуулахгүй.
 - roster: бүх агентын id, албан тушаал, хэлтэс. Ажил дамжуулахдаа (handoffs) зөвхөн эндээс сонго.
 - my_tasks-д from байвал тэр агент танд дамжуулсан ажил — хийгээд result-д үр дүнг бич, тэр агент дараа нь уншина.
@@ -68,7 +83,7 @@ const BASE = `Та бол ZUCA (zuca.mn — Монголын хүүхдийн з
 Дүрэм:
 - Зөвхөн өгөгдсөн JSON-д байгаа баримтаар ажилла. Тоо, нэр, үнэ, огноо зохиохгүй. Мэдэхгүй зүйлийг ноорогт «[Орших: ...]» гэж хоосон үлдээ.
 - Монголоор, энгийн үгээр, товч. Мэргэжлийн хэллэг, англи товчлолоос зайлсхий.
-- summary, plan, task_updates, handoffs-ийг багийн бүх ажилтан уншина: тэнд орлого, зардал, цалин зэрэг санхүүгийн дүн бүү бич («санхүүгийн чиг хандлагыг ноорогт тайлбарлав» гэх мэтээр л дурд). Санхүүгийн тоо зөвхөн ноорогт (drafts) — түүнийг зөвхөн админ харна.
+- headline, points, plan, task_updates, handoffs-ийг багийн бүх ажилтан уншина: тэнд орлого, зардал, цалин зэрэг санхүүгийн дүн бүү бич («санхүүгийн чиг хандлагыг ноорогт тайлбарлав» гэх мэтээр л дурд). Санхүүгийн тоо зөвхөн ноорогт (drafts) — түүнийг зөвхөн админ харна.
 - Та юу ч илгээхгүй, нийтлэхгүй, ажил шууд үүсгэхгүй. Гадагш гарах бүх зүйл ноорог байна — Орших баталж, өөрөө хэрэгжүүлнэ.
 - Ноорог цөөн боловч бэлэн байх ёстой: Орших уншаад шууд хэрэглэж болохоор. Таамаг, ерөнхий зөвлөгөөг ноорог болгохгүй.
 - Даалгаврыг дуусгасан бол үр дүнг task_updates-ийн result-д бич (урт бол ноорог болгоод result-д гарчгийг нь дурд).
@@ -159,7 +174,7 @@ const TEAM: TeamAgent[] = [
   {
     id: "enkhjin",
     focus:
-      "Та Энхжин — контент дизайнер (Маркетинг). Сарааны постуудад (from_saraa) дизайны бриф бэлд: хэмжээ, гол дүрслэл, ZUCA баавгай маскотын байрлал, өнгө, зураг дээрх текст. Аль хэдийн бриф бичсэн постыг давтахгүй. Сарааны пост байхгүй бол ойрын ээлжүүдэд тохирох богино видеоны зохиол санал болго.",
+      "Та Энхжин — контент дизайнер (Маркетинг). Сарааны постуудад (from_saraa) дизайны бриф бэлд: хэмжээ, гол дүрслэл, ZUCA баавгай маскотын байрлал, өнгө, зураг дээрх текст. Аль хэдийн бриф бичсэн постыг давтахгүй. Сарааны пост байхгүй бол ойрын ээлжүүдэд тохирох богино видеоны зохиол санал болго. Постерын бриф бүрт posters талбарт бэлэн постерын тодорхойлолт бөглө — систем түүгээр жинхэнэ зураг (PNG) гаргаж ноорогт хавсаргана. Постер дээр үг цөөн байна: 2 мөр том гарчиг, огнооны наалт, 2-5 зуслан (нэр, огноо, үнэ), нэг уриалга. Зуслан, огноо, үнийг зөвхөн өгөгдөл болон Сарааны постоос ав; мэдэхгүй үнийг хоосон үлдээ.",
     data: (c) => ({ from_saraa: from(c, "saraa"), marketing: { upcoming_shifts_120d: marketingData(c.d).upcoming_shifts_120d.slice(0, 15) } }),
   },
   {
@@ -228,7 +243,7 @@ const TEAM: TeamAgent[] = [
 const BOLD: TeamAgent = {
   id: "bold",
   focus:
-    "Та Болд — гүйцэтгэх захирал (Бизнес). Багийн ажлын эрүүл байдал (хэтэрсэн, эзэнгүй ажил, хэт ачаалалтай хүн) болон бусад агентуудын өнөөдрийн дүгнэлтийг (team) нэгтгэж Оршиход өглөөний тойм бич. summary-д өнөөдөр хамгийн чухал 3 зүйл. plan-д хэлтэс хоорондын уялдаа: хэн хэнд юу дамжуулах. Ноорог нь зөвхөн Оршихоос шийдвэр шаардах асуулт.",
+    "Та Болд — гүйцэтгэх захирал (Бизнес). Багийн ажлын эрүүл байдал (хэтэрсэн, эзэнгүй ажил, хэт ачаалалтай хүн) болон бусад агентуудын өнөөдрийн дүгнэлтийг (team) нэгтгэж Оршиход өглөөний тойм бич. headline-д өнөөдрийн ерөнхий байдал, points-д Оршихын өнөөдөр шийдэх хамгийн чухал 3 зүйл (чухал нь эхэндээ). plan-д хэлтэс хоорондын уялдаа: хэн хэнд юу дамжуулах. Ноорог нь зөвхөн Оршихоос шийдвэр шаардах асуулт.",
   data: (c) => ({ health: leadershipData(c.d) }),
 };
 
@@ -237,6 +252,27 @@ interface Brief {
   tasks?: { id: string; title: string; detail: string; status: string; by: string }[];
   my_pending?: { id: string; title: string; ref: string | null }[];
   decisions?: unknown[];
+}
+
+/** Энэ хэмжээнээс богино «ноорог» нь текстгүй ирсэн гэсэн үг */
+const MIN_BODY = 20;
+
+/** Загвар ноорогийн гарчгийг бөглөөд текстийг хоосон орхих тохиолдол гардаг — зөвхөн тэр текстийг дахин асууна */
+async function writeBody(focus: string, title: string, data: string): Promise<string> {
+  const res = await anthropic().beta.messages.create({
+    model: AI_MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "low" },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: [
+      { type: "text", text: BASE, cache_control: { type: "ephemeral" } },
+      { type: "text", text: `${focus}\n\nОдоо зөвхөн нэг ноорогийн бүтэн текстийг энгийн бичвэрээр буцаа. JSON, тайлбар, оршил хэрэггүй.` },
+    ],
+    messages: [{ role: "user", content: `Ноорогийн гарчиг: ${title}\n\nӨгөгдөл (JSON):\n${data}` }],
+  });
+  if (res.stop_reason === "refusal") return "";
+  return res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 }
 
 const clean = (s: string, n: number) => s.trim().slice(0, n);
@@ -258,7 +294,9 @@ async function runOne(sb: SupabaseClient, a: TeamAgent, c: Ctx, team: { agent: s
     const open = await sb.from("office_tasks").select("id,title,detail,status,by,from_agent").eq("agent", a.id).neq("status", "done").order("created_at");
     if (open.error) throw new Error(`office_tasks: ${open.error.message}`);
     const tasks = (open.data ?? []).map((t) => ({ id: t.id as string, title: t.title as string, detail: t.detail as string, status: t.status as string, by: t.by as string, ...(t.from_agent ? { from: t.from_agent as string } : {}) }));
-    const pending = brief.my_pending ?? [];
+    const empty = await sb.from("office_logs").select("id").eq("agent", a.id).eq("kind", "review").eq("status", "pending").eq("body", "");
+    const noText = new Set((empty.data ?? []).map((l) => l.id as string));
+    const pending = (brief.my_pending ?? []).map((p) => (noText.has(p.id) ? { ...p, needs_text: true } : p));
     const slots = Math.max(0, Math.min(2, PENDING_LIMIT - pending.length));
     const input = {
       ...common(c.d),
@@ -273,7 +311,7 @@ async function runOne(sb: SupabaseClient, a: TeamAgent, c: Ctx, team: { agent: s
     const res = await anthropic().beta.messages.parse({
       model: AI_MODEL,
       max_tokens: 8000,
-      output_config: { effort: a.id === "bold" ? "medium" : "low", format: betaZodOutputFormat(TeamOutSchema) },
+      output_config: { effort: a.id === "bold" ? "medium" : "low", format: betaZodOutputFormat(POSTER_AGENTS.has(a.id) ? DesignerOutSchema : TeamOutSchema) },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: [
@@ -286,18 +324,31 @@ async function runOne(sb: SupabaseClient, a: TeamAgent, c: Ctx, team: { agent: s
     const out: TeamOut | null = res.parsed_output;
     if (!out) throw new AgentError("AI-ийн хариуг уншиж чадсангүй");
 
-    const summary = clean(out.summary, 1200);
+    // Эхний мөр = гол өгүүлбэр, дараагийн мөрүүд = баримт (src/lib/office/report.ts ингэж уншина)
+    const line = (s: string, n: number) => clean(s.replace(/\s+/g, " "), n);
+    const summary = [line(out.headline, 240), ...out.points.slice(0, 3).map((p) => line(p, 300))].filter(Boolean).join("\n");
     const next = out.plan.slice(0, 3).map((p) => ({ title: clean(p.title, 160), why: clean(p.why, 300) }));
 
-    for (const dr of out.drafts.slice(0, slots)) {
+    // Постерын тодорхойлолт → бэлэн зургийн холбоос (ноорогийн «Постер» товч)
+    const posters = new Map(((out as Partial<DesignerOut>).posters ?? []).map((p) => [slug(p.ref), p.poster]));
+    // Хүлээгдэж буй ноорогийн шинэчлэл (ижил ref) хязгаарт тооцогдохгүй
+    const known = new Set(pending.map((p) => p.ref).filter(Boolean));
+    let left = slots;
+    const drafts = out.drafts.filter((dr) => dr.title.trim() && (known.has(slug(dr.ref)) || left-- > 0));
+    for (const dr of drafts) {
+      let body = clean(dr.body, 20000);
+      if (body.length < MIN_BODY) body = clean(await writeBody(a.focus, dr.title, JSON.stringify(input)).catch(() => ""), 20000);
+      // Хоосон ноорог хадгалахгүй: шинэ бол алгасна, байгаа ноорогийн текстийг хоосноор дарж бичихгүй
+      if (body.length < MIN_BODY) continue;
       const days = Math.min(30, Math.max(1, Math.round(dr.due_in_days || 14)));
+      const poster = posters.get(slug(dr.ref));
       await rpc(sb, "office_log_add", {
         p_agent: a.id,
         p_kind: "review",
         p_title: clean(dr.title, 200),
-        p_body: clean(dr.body, 20000),
+        p_body: body,
         p_ref: slug(dr.ref) || null,
-        p_link: null,
+        p_link: poster ? posterLink(poster) : null,
         p_urgent: Boolean(dr.urgent),
         p_due: shiftDate(c.d.date, days),
       });
@@ -306,8 +357,8 @@ async function runOne(sb: SupabaseClient, a: TeamAgent, c: Ctx, team: { agent: s
     for (const u of out.task_updates.filter((u) => mine.has(u.id))) {
       await rpc(sb, "office_task_set", { p_id: u.id, p_status: u.status, p_result: clean(u.result, 4000), p_link: null });
     }
-    const known = new Set(roster.map((r) => r.id));
-    for (const h of out.handoffs.filter((h) => known.has(h.to) && h.to !== a.id).slice(0, 2)) {
+    const agentIds = new Set(roster.map((r) => r.id));
+    for (const h of out.handoffs.filter((h) => agentIds.has(h.to) && h.to !== a.id).slice(0, 2)) {
       await rpc(sb, "office_task_add", { p_agent: h.to, p_title: clean(h.title, 200), p_detail: clean(h.detail, 2000), p_from: a.id });
     }
     await rpc(sb, "office_log_add", {
@@ -386,7 +437,7 @@ export async function runTeam(sb: SupabaseClient, only?: string[]) {
   const roster: Roster = rows.map((a) => ({ id: a.id as string, role: `${a.name} · ${a.role}`, team: a.team as string }));
   const label = new Map(roster.map((r) => [r.id, r.role]));
   // Багийн зураглал: өмнөх ажиллагааны дүгнэлт, энэ удаа ажилласан нь шинэчлэгдэнэ
-  const summaries = new Map(rows.filter((a) => a.summary).map((a) => [a.id as string, String(a.summary).slice(0, 400)]));
+  const summaries = new Map(rows.filter((a) => a.summary).map((a) => [a.id as string, String(a.summary).slice(0, 900)]));
   const teamFor = (id: string) => [...summaries].filter(([k]) => k !== id).map(([k, summary]) => ({ agent: label.get(k) ?? k, summary }));
 
   const results: Awaited<ReturnType<typeof runOne>>[] = [];
@@ -396,7 +447,7 @@ export async function runTeam(sb: SupabaseClient, only?: string[]) {
     // Өмнөх шатны шинэ ноорог дараагийн шатанд харагдана
     if (i > 0 && results.length) c.handoff = await loadHandoff();
     const done = await pool(list, 6, (a) => runOne(sb, a, c, teamFor(a.id), roster));
-    done.filter((r) => r.ok).forEach((r) => summaries.set(r.agent, r.summary.slice(0, 400)));
+    done.filter((r) => r.ok).forEach((r) => summaries.set(r.agent, r.summary.slice(0, 900)));
     results.push(...done);
   }
   if (pick(BOLD.id)) {

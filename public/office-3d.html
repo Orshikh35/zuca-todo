@@ -149,7 +149,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
   <div class="ctl"><button id="meetbtn" class="hot">Хурал хийх</button><button id="v-home">Оффис</button><button id="v-kitchen">Гал тогоо</button><button id="v-game">Тоглоомын өрөө</button><button id="v-top">Дээрээс</button><button id="walkbtn">Алхах</button></div>
   <div class="pad" id="pad" hidden><button data-k="f" aria-label="Урагш">▲</button><button data-k="l" aria-label="Зүүн">◀</button><button data-k="b" aria-label="Хойш">▼</button><button data-k="r" aria-label="Баруун">▶</button></div>
   <div class="meetbanner" id="meetbanner" hidden></div>
-  <div class="hint" id="hint">Чирж 360° эргүүлнэ · дугуйгаар хүссэн газраа ойртуулна · хүн дээр дарвал дэлгэцийг нь харна</div>
+  <div class="hint" id="hint">Чирж 360° эргүүлнэ · дугуйгаар хүссэн газраа ойртуулна · робот дээр дарвал дэлгэцийг нь харна</div>
 </div>
 <div class="team" id="team" aria-label="Агентууд"></div>
 </div>
@@ -470,33 +470,20 @@ function buildOffice(THREE,RBox,makeCanvas){
   add(RB(5.6,.015,4,.006),M.rugDark,-9.3,.008,6,scene,{cast:false});
   add(RB(4.2,.015,2.6,.006),M.rugLight,3.3,.008,7.7,scene,{cast:false});
   add(BX(W,7,.3),M.wall,CX,3.5,-9.15);
-  add(BX(.3,.5,D),M.steelM,-13.15,.25,0);add(BX(.3,.7,D),M.wall,-13.15,6.65,0);
-  for(let z=-9;z<=9.01;z+=2.25)add(BX(.12,6.1,.12),M.steel,-13.02,3.35,z);
-  for(const y of[.55,3.4,6.3])add(BX(.12,.1,D),M.steel,-13.02,y,0);
-  add(new THREE.PlaneGeometry(D,5.8),M.winGlass,-13.04,3.4,0,scene,{ry:Math.PI/2,cast:false,recv:false});
+  /* Гаднах шилэн хана (баруун, зүүн, урд) авсан: оффис гурван талаараа нээлттэй. */
   add(new THREE.PlaneGeometry(320,320),M.ground,CX,-.7,0,scene,{rx:-Math.PI/2,cast:false});
-  for(let i=0;i<120;i++){const w=3+rnd()*7,hh=8+rnd()*42,d=3+rnd()*7,a=rnd()*6.283,r=30+rnd()*55;const x=CX+Math.cos(a)*r*1.1,z=Math.sin(a)*r;add(BX(w,hh,d),M.city,x,hh/2-.7,z,scene,{cast:false,recv:false})}
-  add(CY(.42,.42,W,28),M.duct,CX,6.15,-8.25,scene,{rz:Math.PI/2});
-  add(CY(.34,.34,D-1,24),M.duct,-12.25,5.95,-.5,scene,{rx:Math.PI/2});
+  /* Дээвэргүй: тааз, хоолой, дам нурууг авсан. Хананы дээд ирмэгт өнгөлгөөний тууз. */
   const dm=new THREE.Object3D();
-  const ribs=new THREE.InstancedMesh(new THREE.TorusGeometry(.43,.018,6,28),M.duct,100);let ri=0;
-  for(let x=-12.6;x<=20.6&&ri<70;x+=.6){dm.position.set(x,6.15,-8.25);dm.rotation.set(0,Math.PI/2,0);dm.scale.set(1,1,1);dm.updateMatrix();ribs.setMatrixAt(ri++,dm.matrix)}
-  for(let z=-8.5;z<=7.5&&ri<100;z+=.6){dm.position.set(-12.25,5.95,z);dm.rotation.set(0,0,0);dm.scale.set(.8,.8,.8);dm.updateMatrix();ribs.setMatrixAt(ri++,dm.matrix)}
-  ribs.count=ri;scene.add(ribs);
-  add(CY(.04,.04,W,8),M.red,CX,6.8,-7.4,scene,{rz:Math.PI/2});add(CY(.04,.04,D-1,8),M.red,-11.6,6.75,-.5,scene,{rx:Math.PI/2});
-  add(BX(W,.08,.45),M.steel,CX,6.55,-6.7);add(BX(W,.5,.22),M.steel,CX,6.8,-8.95);
-  for(let x=-12;x<=20;x+=4)add(CY(.012,.012,.5,6),M.steel,x,6.8,-6.7);
-
-  const ceil=add(new THREE.PlaneGeometry(W,D),M.ceil,CX,7.0,0,scene,{rx:Math.PI/2,cast:false});
+  add(BX(W+.3,.08,.44),M.steel,CX,7.04,-9.15,scene,{recv:false});
   function shadowAt(par,x,z,w,d,op){const mat=op?M.blob.clone():M.blob;if(op)mat.opacity=op;const m=add(new THREE.PlaneGeometry(w,d),mat,x,.011,z,par,{rx:-Math.PI/2,cast:false,recv:false});m.renderOrder=1;return m}
   /* ---------- lights in fixtures ---------- */
-  function ringLight(x,y,z,r){const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);add(new THREE.TorusGeometry(r,.055,10,64),M.ring,0,0,0,g,{rx:Math.PI/2});add(new THREE.TorusGeometry(r,.026,8,64),M.glow,0,-.04,0,g,{rx:Math.PI/2,cast:false});for(let k=0;k<3;k++){const a=k*2.094;add(CY(.005,.005,7.0-y,4),M.steel,Math.cos(a)*r,(7.0-y)/2,Math.sin(a)*r,g,{cast:false})}}
+  function ringLight(x,y,z,r){const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);add(new THREE.TorusGeometry(r,.055,10,64),M.ring,0,0,0,g,{rx:Math.PI/2});add(new THREE.TorusGeometry(r,.026,8,64),M.glow,0,-.04,0,g,{rx:Math.PI/2,cast:false});}
   ringLight(-6.2,4.5,.3,1.35);ringLight(-5.2,4.75,.9,.9);ringLight(-7.4,4.65,-.4,.75);
   ringLight(.6,4.5,.3,1.35);ringLight(1.6,4.75,-.3,.9);ringLight(-.5,4.65,.9,.75);
   ringLight(7.6,4.55,4.4,1.25);ringLight(8.5,4.8,3.8,.8);
-  function linear(x,y,z,l){add(BX(l,.07,.14),M.steel,x,y,z);add(BX(l-.1,.02,.07),M.glow,x,y-.045,z,scene,{cast:false});for(const sx of[-l/2+.3,l/2-.3])add(CY(.005,.005,7.0-y,4),M.steel,x+sx,(7.0+y)/2,z,scene,{cast:false})}
+  function linear(x,y,z,l){add(BX(l,.07,.14),M.steel,x,y,z);add(BX(l-.1,.02,.07),M.glow,x,y-.045,z,scene,{cast:false});}
   linear(8.3,3.4,-6.3,5);
-  function globePendant(x,y,z){add(BX(.5,.012,.012),M.steel,x,y+.25,z);for(const sx of[-.25,.25])add(BX(.012,.5,.012),M.steel,x+sx,y,z);add(BX(.5,.012,.012),M.steel,x,y-.25,z);add(SP(.17),M.globe,x,y,z,scene,{cast:false});add(CY(.005,.005,7.0-y-.25,4),M.steel,x,(7.0+y+.25)/2,z,scene,{cast:false})}
+  function globePendant(x,y,z){add(BX(.5,.012,.012),M.steel,x,y+.25,z);for(const sx of[-.25,.25])add(BX(.012,.5,.012),M.steel,x+sx,y,z);add(BX(.5,.012,.012),M.steel,x,y-.25,z);add(SP(.17),M.globe,x,y,z,scene,{cast:false});}
   for(const x of[-2.7,-1.5,-.3])globePendant(x,3.6,-7.3);
 
   /* ---------- furniture helpers ---------- */
@@ -521,38 +508,66 @@ function buildOffice(THREE,RBox,makeCanvas){
   function lathe(key,pts,seg=24){return G(key,()=>new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),seg))}
   function blob(par,w,d,op){const m=add(new THREE.PlaneGeometry(w,d),M.blob,0,.012,0,par,{rx:-Math.PI/2,cast:false,recv:false});m.material=M.blob;m.renderOrder=1;return m}
   function person(look){
+    /* AI робот: хүний оронд. Үе мөчний бүтэц (pelvis/torso/head/arms/legs) хуучнаараа тул pose() хэвээр ажиллана. */
     const p=new THREE.Group();scene.add(p);
-    const skin=std(new THREE.Color(look.skin),{roughness:.62}),top=std(new THREE.Color(look.top),{roughness:.92}),bot=std(new THREE.Color(look.bottom||'#2a2f3a'),{roughness:.9}),hair=std(hairCol[look.hc||0],{roughness:.55}),shoe=std(look.shoe||0x1a1b1f,{roughness:.45}),sole=std(0xe9e6e0,{roughness:.6});
+    const ac=new THREE.Color(look.accent||'#2f7bff'),v=look.hc||0,hs=look.hair;
+    const shell=new THREE.MeshPhysicalMaterial({color:v===1?0x2a2f37:v===2?0xb9c0ca:0xe2e6ec,roughness:v===1?.36:.3,metalness:v===1?.55:v===2?.45:.1,clearcoat:1,clearcoatRoughness:.16});
+    const joint=std(0x181b20,{roughness:.5,metalness:.65});
+    const trim=std(ac,{roughness:.32,metalness:.25,emissive:ac,emissiveIntensity:.22});
+    const glow=new THREE.MeshBasicMaterial({color:ac.clone().lerp(new THREE.Color(0xffffff),.12)});
+    const glass=new THREE.MeshPhysicalMaterial({color:0x04060a,roughness:.05,metalness:.85,clearcoat:1,clearcoatRoughness:.04});
+    const HZ={rz:Math.PI/2},FW={rx:Math.PI/2};
     const pelvis=new THREE.Group();pelvis.position.y=.55;p.add(pelvis);
-    add(SP(1,20,14),bot,0,.04,0,pelvis,{s:[.165,.11,.12]});
+    add(SP(1,20,14),joint,0,.03,0,pelvis,{s:[.15,.095,.112]});
+    add(RB(.31,.085,.2,.04),shell,0,.075,0,pelvis);
+    add(BX(.12,.02,.012),trim,0,.075,.101,pelvis,{cast:false});
     const legs=[];
     for(const sx of[-.088,.088]){const hip=new THREE.Group();hip.position.set(sx,0,0);pelvis.add(hip);
-      add(CY(.078,.056,.43,14),bot,0,-.21,0,hip);add(SP(.056,12,10),bot,0,-.42,0,hip);
+      add(SP(.062,14,10),joint,0,0,0,hip);
+      add(CY(.071,.058,.31,16),shell,0,-.215,0,hip);
+      add(CY(.05,.05,.118,16),joint,0,-.42,0,hip,HZ);
       const knee=new THREE.Group();knee.position.set(0,-.42,0);hip.add(knee);
-      add(CY(.053,.038,.38,14),bot,0,-.19,0,knee);
-      add(RB(.098,.07,.255,.03),shoe,0,-.415,.055,knee);add(BX(.1,.018,.26),sole,0,-.445,.055,knee);legs.push({hip,knee})}
+      add(CY(.06,.046,.3,16),shell,0,-.205,0,knee);
+      add(CY(.0615,.0615,.022,16),trim,0,-.075,0,knee,{cast:false});
+      add(SP(.04,12,8),joint,0,-.385,0,knee);
+      add(RB(.106,.066,.262,.03),shell,0,-.413,.055,knee);
+      add(BX(.108,.018,.266),joint,0,-.447,.055,knee);
+      add(BX(.07,.012,.008),glow,0,-.405,.187,knee,{cast:false});
+      legs.push({hip,knee})}
     const torso=new THREE.Group();torso.position.set(0,.1,0);pelvis.add(torso);
-    add(lathe('torso',[[0,0],[.128,0],[.134,.06],[.142,.16],[.156,.28],[.166,.38],[.162,.45],[.14,.5],[.09,.535],[0,.545]]),top,0,0,0,torso,{s:[1.16,1,.7]});
-    if(look.inner)add(BX(.07,.26,.01),std(new THREE.Color(look.inner),{roughness:.9}),0,.36,.113,torso);
-    add(CY(.042,.048,.1,12),skin,0,.57,.005,torso);
+    add(CY(.086,.098,.11,18),joint,0,.055,0,torso);
+    add(lathe('rtorso',[[0,.09],[.118,.09],[.134,.14],[.156,.29],[.168,.41],[.162,.485],[.124,.532],[0,.545]]),shell,0,0,0,torso,{s:[1.14,1,.74]});
+    add(RB(.21,.25,.075,.03),joint,0,.33,-.125,torso);
+    add(BX(.012,.12,.008),glow,.06,.33,-.164,torso,{cast:false});
+    add(new THREE.TorusGeometry(.05,.008,10,32),trim,0,.37,.121,torso,{cast:false});
+    add(CY(.036,.036,.012,24),glow,0,.37,.121,torso,{rx:Math.PI/2,cast:false});
+    add(BX(.1,.014,.008),trim,0,.25,.112,torso,{cast:false});
+    add(CY(.062,.074,.04,18),joint,0,.552,0,torso);
+    add(CY(.034,.038,.1,12),joint,0,.6,.005,torso);
     const head=new THREE.Group();head.position.set(0,.71,.012);torso.add(head);
-    add(SP(1,24,18),skin,0,0,0,head,{s:[.093,.118,.105]});
-    add(SP(1,16,12),skin,0,-.045,.022,head,{s:[.075,.07,.08]});
-    add(new THREE.ConeGeometry(.018,.045,8),skin,0,-.005,.104,head,{rx:Math.PI/2});
-    for(const ex of[-.093,.093])add(SP(1,10,8),skin,ex,-.005,-.005,head,{s:[.016,.03,.022]});
-    for(const ex of[-.034,.034])add(SP(.011,8,6),M.eye,ex,.012,.093,head);
-    const hs=look.hair,hl=hs==='short'||hs==='curly'?.44:.56;
-    add(new THREE.SphereGeometry(1,24,14,0,Math.PI*2,0,Math.PI*hl),hair,0,.008,-.006,head,{rx:-.32,s:hs==='curly'?[.108,.13,.12]:[.1,.125,.113]});
-    if(hs==='long'){add(CY(.1,.11,.28,18),hair,0,-.11,-.045,head,{s:[1,1,.62]})}
-    if(hs==='bun')add(SP(.055,14,10),hair,0,.1,-.09,head);
-    if(hs==='pony'){add(SP(.035,10,8),hair,0,.04,-.11,head);add(CY(.03,.015,.2,8),hair,0,-.07,-.13,head,{rx:.3})}
-    if(hs==='bob')add(SP(1,20,14),hair,0,-.03,-.012,head,{s:[.112,.105,.115]});
+    add(SP(1,28,20),shell,0,0,0,head,{s:[.108,.113,.112]});
+    add(SP(1,24,16),glass,0,.004,.03,head,{s:[.096,.068,.092]});
+    for(const ex of[-.036,.036])add(SP(1,12,8),glow,ex,.01,.114,head,{s:[.016,.021,.008],cast:false});
+    add(BX(.03,.0045,.006),glow,0,-.03,.112,head,{cast:false});
+    for(const ex of[-.108,.108])add(CY(.03,.03,.02,18),trim,ex,0,0,head,HZ);
+    if(hs==='short'){add(CY(.005,.005,.1,6),joint,0,.155,-.02,head);add(SP(.014,10,8),glow,0,.21,-.02,head,{cast:false})}
+    if(hs==='long')for(const ex of[-.121,.121])add(RB(.014,.1,.055,.006),trim,ex,.055,-.02,head,{rx:-.25});
+    if(hs==='bun'){add(CY(.05,.056,.016,20),joint,0,.106,-.01,head);add(SP(.036,14,10),glass,0,.112,-.01,head);add(SP(.01,8,6),glow,0,.15,-.01,head,{cast:false})}
+    if(hs==='curly'){add(new THREE.TorusGeometry(.116,.012,8,24,Math.PI),joint,0,0,0,head);for(const ex of[-.118,.118])add(CY(.042,.042,.03,18),joint,ex,0,0,head,HZ)}
+    if(hs==='bob')add(new THREE.TorusGeometry(.085,.006,8,40),glow,0,.15,0,head,{rx:Math.PI/2,cast:false});
+    if(hs==='pony'){add(CY(.006,.006,.13,6),joint,0,.1,-.11,head,{rx:-.6});add(SP(.013,10,8),glow,0,.153,-.147,head,{cast:false})}
     const arms=[];
     for(const sx of[-1,1]){const sh=new THREE.Group();sh.position.set(.185*sx,.47,0);torso.add(sh);
-      add(SP(.058,12,10),top,0,0,0,sh);add(CY(.05,.043,.28,12),top,0,-.14,0,sh);
+      add(SP(.06,14,10),joint,0,0,0,sh);
+      add(RB(.1,.07,.125,.03),shell,.012*sx,.022,0,sh);
+      add(CY(.05,.044,.2,14),shell,0,-.15,0,sh);
+      add(CY(.043,.043,.104,14),joint,0,-.28,0,sh,HZ);
       const el=new THREE.Group();el.position.set(0,-.28,0);sh.add(el);
-      add(SP(.044,10,8),top,0,0,0,el);add(CY(.041,.031,.24,12),look.sleeves==='short'?skin:top,0,-.12,0,el);
-      add(RB(.05,.09,.028,.012),skin,0,-.285,0,el);arms.push({sh,el})}
+      add(CY(.045,.036,.19,14),shell,0,-.125,0,el);
+      add(CY(.0375,.0375,.02,14),trim,0,-.232,0,el,{cast:false});
+      add(RB(.052,.06,.032,.012),joint,0,-.272,0,el);
+      for(const fx of[-.017,.017])add(BX(.014,.045,.022),joint,fx,-.318,.002,el);
+      arms.push({sh,el})}
     const cup=add(CY(.038,.032,.1,14),M.ceramic,0,-.31,.05,arms[1].el);cup.visible=false;
     const phone=add(RB(.075,.15,.012,.005),M.plastic,0,-.33,.03,arms[1].el,{rx:.4});phone.visible=false;
     const paddle=new THREE.Group();paddle.position.set(0,-.33,.05);arms[1].el.add(paddle);add(CY(.08,.08,.012,18),M.redP,0,-.08,0,paddle,{rx:Math.PI/2});add(BX(.025,.1,.02),M.oak,0,0,0,paddle);paddle.visible=false;
@@ -703,7 +718,7 @@ function buildOffice(THREE,RBox,makeCanvas){
     for(let t=c0;t<=c1+.01;t+=2.25)add(BX(.1,7,.1),M.steel,alongX?t:fixed,3.5,alongX?fixed:t,scene,{cast:false});
     for(const y of[.05,3.4,6.95])add(BX(alongX?L:.1,.08,alongX?.1:L),M.steel,alongX?mid:fixed,y,alongX?fixed:mid,scene,{cast:false});
   }
-  curtain(false,-9,9,21.05);curtain(true,-13,21,9.05);
+  
   /* ---------- kitchen (ZUCA Cafe) ---------- */
   add(BX(7.9,.012,9.4),M.woodF,17,.008,4.25,scene,{cast:false});
   add(RB(3.4,.9,1.0,.02),M.white,16.4,.45,2.9);add(RB(3.55,.06,1.12,.02),M.concrete,16.4,.93,2.9);ob(14.65,18.15,2.35,3.45);
@@ -899,7 +914,7 @@ const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(B.sc
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),.22,.5,.95));composer.addPass(new OutputPass());
 function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);cam.aspect=w/h;cam.fov=w<600?55:40;cam.updateProjectionMatrix();VIEWS.top.r=w<600?58:40}
 new ResizeObserver(size).observe(stage);size();
-function applyTheme(){const a=document.documentElement.getAttribute('data-theme');const dark=a?a==='dark':matchMedia('(prefers-color-scheme: dark)').matches;B.setNight(dark);renderer.toneMappingExposure=dark?1.05:1.0}
+function applyTheme(){const a=document.documentElement.getAttribute('data-theme');const dark=a?a==='dark':matchMedia('(prefers-color-scheme: dark)').matches;B.setNight(dark);renderer.toneMappingExposure=dark?1.05:.93}
 applyTheme();new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 

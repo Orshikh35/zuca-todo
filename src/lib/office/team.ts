@@ -71,16 +71,23 @@ export interface OfficeSnapshot {
   admin: boolean;
   me: string;
   decided7d: number;
+  /** Сүүлд шийдсэн ноорог (эхгүй, зөвхөн админд) */
+  decided?: OfficeLog[];
   needsSchema?: boolean;
   error?: string;
 }
 
+/** Нэг агентын ажлын түүх — /api/office/agent?id= */
+export interface OfficeAgentHistory {
+  /** Сүүлийн 14 өдрийн тайлан, эхтэйгээ */
+  reports: OfficeLog[];
+  /** Сүүлийн ноорогууд (хүлээгдэж буй, шийдсэн), эхгүй */
+  drafts: OfficeLog[];
+  /** Сүүлийн 14 хоногт дуусгасан ажил */
+  done: OfficeTask[];
+}
+
 export const OFFICE_TEAMS = ["Маркетинг", "Софтвер", "Бизнес"] as const;
-export const TEAM_INFO: Record<string, { does: string; tint: string }> = {
-  Маркетинг: { does: "Пост, контент, PR — ZUCA-г эцэг эхчүүдэд таниулна", tint: "#e0457b" },
-  Софтвер: { does: "zuca.mn, ZUCA Ops-ийг сайжруулах санаа, дизайн, төлөвлөгөө", tint: "#4f46e5" },
-  Бизнес: { does: "Зуслан, борлуулалт, харилцагч, тоо, өдрийн тойм", tint: "#2a9df4" },
-};
 
 /** Агент бүрийн хүлээгдэж буй ноорогийн дээд хязгаар (office_log_add функцтэй ижил) */
 export const PENDING_LIMIT = 6;

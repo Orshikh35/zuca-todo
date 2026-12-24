@@ -160,7 +160,7 @@ export function Drawer({
   return (
     <div className="fixed inset-0 z-50">
       <div className="animate-in absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="animate-slide absolute top-2 right-2 bottom-2 flex w-[calc(100%-1rem)] max-w-xl flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface-solid shadow-lift">
+      <aside role="dialog" aria-modal className="animate-slide absolute top-2 right-2 bottom-2 flex w-[calc(100%-1rem)] max-w-xl flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface-solid shadow-lift">
         <div className="flex items-start justify-between gap-4 border-b border-zinc-100 px-6 py-4">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{title}</h2>

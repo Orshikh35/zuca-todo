@@ -48,12 +48,15 @@ export async function GET(req: Request) {
     // full=1: 3D оффисын хуудсанд — тайлангийн эх, хурлын төлөв, zuca.mn-ийн самбарын өгөгдөлтэй
     const full = new URL(req.url).searchParams.get("full") === "1";
     const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
-    const [agents, pending, recent, tasks, decided] = await Promise.all([
+    const [agents, pending, recent, tasks, decided, decidedLast] = await Promise.all([
       sb.from("office_agents").select("*").order("sort"),
       sb.from("office_logs").select(`${LOG_COLS},body`).eq("kind", "review").eq("status", "pending").order("urgent", { ascending: false }).order("created_at", { ascending: false }).limit(120),
       sb.from("office_logs").select((full ? `${LOG_COLS},body` : LOG_COLS) as "*").or("kind.neq.review,status.neq.pending").order("created_at", { ascending: false }).limit(full ? 50 : 80),
       sb.from("office_tasks").select("*").or(`status.neq.done,done_at.gte.${weekAgo}`).order("created_at", { ascending: false }).limit(200),
       sb.from("office_logs").select("id", { count: "exact", head: true }).eq("kind", "review").in("status", ["approved", "rejected"]).gte("reviewed_at", weekAgo),
+      admin
+        ? sb.from("office_logs").select(LOG_COLS).eq("kind", "review").not("reviewed_at", "is", null).order("reviewed_at", { ascending: false }).limit(30)
+        : Promise.resolve({ data: [] }),
     ]);
     if (agents.error) {
       // 42P01 = хүснэгт байхгүй (schema v12 ажиллуулаагүй)
@@ -79,6 +82,7 @@ export async function GET(req: Request) {
       admin,
       me: me.id,
       decided7d: decided.count ?? 0,
+      decided: decidedLast.data ?? [],
     } as OfficeSnapshot);
   } catch (e) {
     return errorResponse(e);
