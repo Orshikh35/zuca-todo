@@ -1,7 +1,9 @@
 "use client";
 
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/unbounded";
 import { Download, Lock } from "lucide-react";
-import { JetBrains_Mono, Manrope, Unbounded } from "next/font/google";
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Card as GlassCard, Empty } from "@/components/ui";
@@ -15,15 +17,11 @@ import { useStore } from "@/lib/data/store";
 import { isAdmin } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-// Брэндийн гурван фонт — зөвхөн энэ хуудсанд ачаална (next/font self-host)
-const unbounded = Unbounded({ subsets: ["latin", "cyrillic"], weight: ["500", "600", "700"], variable: "--font-unbounded", display: "swap" });
-const manrope = Manrope({ subsets: ["latin", "cyrillic"], weight: ["400", "500", "600", "700", "800"], variable: "--font-manrope", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin", "cyrillic"], weight: ["500"], variable: "--font-jbmono", display: "swap" });
-
+// Брэндийн гурван фонт npm багцаас ирнэ: build хийх үед Google Fonts-оос юу ч татахгүй
 const FONT_VARS = {
-  "--f-display": "var(--font-unbounded), var(--font-manrope), system-ui, sans-serif",
-  "--f-ui": "var(--font-manrope), system-ui, sans-serif",
-  "--f-mono": "var(--font-jbmono), ui-monospace, monospace",
+  "--f-display": "'Unbounded Variable', 'Manrope Variable', system-ui, sans-serif",
+  "--f-ui": "'Manrope Variable', system-ui, sans-serif",
+  "--f-mono": "'JetBrains Mono Variable', ui-monospace, monospace",
   "--zb": BLUE,
   "--zo": ORANGE,
 } as CSSProperties;
@@ -59,7 +57,7 @@ export default function GuidelinePage() {
   }
 
   return (
-    <div className={cn(unbounded.variable, manrope.variable, mono.variable, "relative font-(family-name:--f-ui) text-[15px] leading-relaxed font-medium text-ink")} style={FONT_VARS}>
+    <div className="relative font-(family-name:--f-ui) text-[15px] leading-relaxed font-medium text-ink" style={FONT_VARS}>
       {/* Арын хоёр гэрэл — брэндийн цэнхэр, улбар шар */}
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(520px_520px_at_88%_-6%,rgb(47_91_234/0.22),transparent_66%),radial-gradient(440px_440px_at_-8%_62%,rgb(246_181_69/0.26),transparent_66%)] dark:bg-[radial-gradient(520px_520px_at_88%_-6%,rgb(47_91_234/0.4),transparent_66%),radial-gradient(440px_440px_at_-8%_62%,rgb(240_138_44/0.22),transparent_66%)]" />
 
